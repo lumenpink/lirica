@@ -62,9 +62,14 @@ fn test_site_gabarito_sync_count_and_pieces() {
 #[test]
 fn test_joaju_lirica_dependency_version() {
     let cargo_toml = fs::read_to_string("Cargo.toml").expect("Cargo.toml deve existir");
+    let line = cargo_toml
+        .lines()
+        .find(|l| l.trim_start().starts_with("joaju-lirica ="))
+        .expect("Cargo.toml deve declarar joaju-lirica");
     assert!(
-        cargo_toml.contains("joaju-lirica = { version = \"1.0.0\""),
-        "Cargo.toml deve requerer joaju-lirica 1.0.0 estável"
+        (line.contains("version = \"1.0.") || line.contains("version = \"=1.0."))
+            && line.contains("registry = \"gambi\""),
+        "Cargo.toml deve requerer joaju-lirica 1.0.x na registry gambi (encontrado: {line})"
     );
 }
 
