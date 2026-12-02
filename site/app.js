@@ -5,6 +5,7 @@ import init, {
   gerar_card_svg,
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
+import { mapVersesToParsed } from './verse-sync.js?v=0.1.8';
 
 // Persistência em LocalStorage e Gerenciador de Rascunhos (Ticket #20, #23, #34)
 const STORAGE_KEY = 'lirica_draft_poem';
@@ -1511,12 +1512,8 @@ function highlightActiveRhymeVerses() {
   });
 }
 
-function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
-  const block = document.createElement('div');
-  block.className = 'stanza-header-block';
-  if (stanzaIdx === 0) {
-    block.classList.add('first-stanza');
-  }
+function populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelete) {
+  block.innerHTML = '';
 
   const row = document.createElement('div');
   row.className = 'stanza-header-row';
@@ -1536,6 +1533,14 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
   const morfStanza = webData && Array.isArray(webData.rimas_morfologicas)
     ? webData.rimas_morfologicas.find(s => s.estrofe_indice === stanzaIdx)
     : null;
+
+  if (
+    activeRhymePair &&
+    activeRhymePair.stanzaIdx === stanzaIdx &&
+    (!morfStanza || !Array.isArray(morfStanza.pares) || !morfStanza.pares[activeRhymePair.pairIdx])
+  ) {
+    activeRhymePair = null;
+  }
 
   if (morfStanza && Array.isArray(morfStanza.pares) && morfStanza.pares.length > 0) {
     const strip = document.createElement('div');
@@ -1586,6 +1591,23 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
         btn.appendChild(cTag);
       }
 
+      const openDrawerForPair = () => {
+        activeRhymePair = { stanzaIdx, pairIdx: pIdx, versos: par.versos };
+        btn.classList.add('is-selected');
+        drawer.innerHTML = gerarConteudoAuditoriaRima(par, qualLabel);
+        drawer.style.display = 'block';
+        drawer.querySelector('.btn-close-audit').addEventListener('click', () => {
+          drawer.style.display = 'none';
+          btn.classList.remove('is-selected');
+          activeRhymePair = null;
+          highlightActiveRhymeVerses();
+        });
+      };
+
+      if (activeRhymePair && activeRhymePair.stanzaIdx === stanzaIdx && activeRhymePair.pairIdx === pIdx) {
+        openDrawerForPair();
+      }
+
       btn.addEventListener('click', () => {
         const isCurrent = activeRhymePair &&
           activeRhymePair.stanzaIdx === stanzaIdx &&
@@ -1598,19 +1620,8 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
           activeRhymePair = null;
           highlightActiveRhymeVerses();
         } else {
-          activeRhymePair = { stanzaIdx, pairIdx: pIdx, versos: par.versos };
-          btn.classList.add('is-selected');
+          openDrawerForPair();
           highlightActiveRhymeVerses();
-
-          drawer.innerHTML = gerarConteudoAuditoriaRima(par, qualLabel);
-          drawer.style.display = 'block';
-
-          drawer.querySelector('.btn-close-audit').addEventListener('click', () => {
-            drawer.style.display = 'none';
-            btn.classList.remove('is-selected');
-            activeRhymePair = null;
-            highlightActiveRhymeVerses();
-          });
         }
       });
 
@@ -1622,7 +1633,7 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
 
   row.appendChild(left);
 
-  if (canDelete) {
+  if (canDelete && typeof onDelete === 'function') {
     const btnDel = document.createElement('button');
     btnDel.className = 'btn-del-stanza';
     btnDel.title = 'Remover quebra de estrofe';
@@ -1633,6 +1644,19 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
 
   block.appendChild(row);
   block.appendChild(drawer);
+}
+
+function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
+  const block = document.createElement('div');
+  block.className = 'stanza-header-block';
+  if (stanzaIdx === 0) {
+    block.classList.add('first-stanza');
+  }
+  block.dataset.stanzaIndex = String(stanzaIdx);
+  block.dataset.canDelete = canDelete ? '1' : '0';
+  block._onDelete = onDelete || null;
+
+  populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelete);
   return block;
 }
 
@@ -1668,7 +1692,123 @@ function gerarConteudoAuditoriaRima(par, qualLabel) {
   `;
 }
 
+function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima) {
+  let webData = null;
+  let parsed = [];
+  if (poemText.trim().length > 0) {
+    try {
+      const jsonStr = escandir(poemText, 'visual', pontuacao, dierese, castilho, rima);
+      webData = JSON.parse(jsonStr);
+      if (webData && Array.isArray(webData.versos)) {
+        parsed = webData.versos;
+      } else if (Array.isArray(webData)) {
+        parsed = webData;
+      }
+    } catch (e) {
+      console.error('Falha de escansão:', e);
+    }
+  }
+  return { webData, parsed };
+}
+
+function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = false, isEmpty = false) {
+  colRight.innerHTML = '';
+
+  if (vData) {
+    // Compact Rhyme badge
+    if (vData.rima) {
+      const rhymeBadge = document.createElement('span');
+      rhymeBadge.className = 'badge-rima-compact rhyme-badge';
+      rhymeBadge.setAttribute('role', 'button');
+      rhymeBadge.setAttribute('tabindex', '0');
+
+      let verseIsCliche = false;
+      let clicheMotivo = '';
+      if (webData && Array.isArray(webData.rimas_morfologicas)) {
+        for (const est of webData.rimas_morfologicas) {
+          if (Array.isArray(est.pares)) {
+            for (const p of est.pares) {
+              if (p.eh_cliche && (p.versos[0] === lineNum || p.versos[1] === lineNum)) {
+                verseIsCliche = true;
+                clicheMotivo = p.motivo_cliche || '';
+                break;
+              }
+            }
+          }
+          if (verseIsCliche) break;
+        }
+      }
+
+      if (verseIsCliche) {
+        rhymeBadge.classList.add('is-cliche');
+        rhymeBadge.innerHTML = `${vData.rima} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
+        rhymeBadge.title = `Rima: ${vData.rima} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
+      } else {
+        rhymeBadge.textContent = vData.rima;
+        const term = vData.rima_terminacao ? ` (som: "${vData.rima_terminacao}")` : '';
+        rhymeBadge.title = `Rima: ${vData.rima}${term} • Clique/toque para ver o diagnóstico`;
+      }
+      vincularBadgeRima(rhymeBadge, vData, lineNum, webData);
+      colRight.appendChild(rhymeBadge);
+    }
+
+    // Compact Meter badge: count + icon with tooltip
+    const meterBadge = document.createElement('span');
+    meterBadge.className = 'badge-metro-compact meter-badge';
+    meterBadge.setAttribute('role', 'button');
+    meterBadge.setAttribute('tabindex', '0');
+    meterBadge.title = `${vData.classificacao} (${vData.total_metricas} sílabas métricas) • Clique/toque para ver detalhes do metro`;
+    meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${vData.icone || '#ico-metro-livre'}"></use></svg></span>`;
+    vincularBadgeMetro(meterBadge, vData, lineNum);
+    colRight.appendChild(meterBadge);
+
+    // Syllables strip
+    const strip = document.createElement('div');
+    strip.className = 'syllables-strip';
+
+    vData.silabas.forEach(s => {
+      const syl = document.createElement('span');
+      syl.className = 'syl-pill';
+      if (s.tonica) syl.classList.add('tonica');
+      if (s.elidida) syl.classList.add('elidida');
+      if (s.numero_metrico === null) syl.classList.add('extrametrica');
+
+      const idxSpan = document.createElement('span');
+      idxSpan.className = 'idx';
+      idxSpan.textContent = s.numero_metrico !== null ? s.numero_metrico : '·';
+
+      const txtSpan = document.createElement('span');
+      txtSpan.className = 'txt';
+      txtSpan.textContent = s.texto;
+
+      syl.appendChild(idxSpan);
+      syl.appendChild(txtSpan);
+      strip.appendChild(syl);
+
+      if (s.numero_metrico !== null && vData.cesuras && vData.cesuras.includes(s.numero_metrico)) {
+        syl.classList.add('com-cesura');
+        const caesuraDiv = document.createElement('span');
+        caesuraDiv.className = 'caesura-divider';
+        caesuraDiv.title = 'Cesura métrica clássica (divisão em hemistíquios)';
+        caesuraDiv.textContent = '‖';
+        strip.appendChild(caesuraDiv);
+      }
+    });
+
+    colRight.appendChild(strip);
+  } else {
+    const emptySpan = document.createElement('span');
+    emptySpan.style.color = 'var(--text-muted)';
+    emptySpan.style.fontSize = '0.75rem';
+    emptySpan.style.fontStyle = 'italic';
+    emptySpan.textContent = (!isEmpty && isIgnored) ? 'Metadado / diretiva' : 'Verso vazio';
+    colRight.appendChild(emptySpan);
+  }
+}
+
 function renderWorkspace() {
+  cancelarUpdateSingleRowLive();
+
   const modo = selectModo.value;
   const castilho = chkCastilho.checked;
   const pontuacao = chkPontuacao.checked;
@@ -1691,21 +1831,7 @@ function renderWorkspace() {
 }
 
 function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
-  let webData = null;
-  let parsed = [];
-  if (poemText.trim().length > 0) {
-    try {
-      const jsonStr = escandir(poemText, 'visual', pontuacao, dierese, castilho, rima);
-      webData = JSON.parse(jsonStr);
-      if (webData && Array.isArray(webData.versos)) {
-        parsed = webData.versos;
-      } else if (Array.isArray(webData)) {
-        parsed = webData;
-      }
-    } catch (e) {
-      console.error('Falha de escansão:', e);
-    }
-  }
+  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima);
 
   updateStats(webData);
 
@@ -1716,15 +1842,23 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
     versesContainer.appendChild(createStanzaHeaderBlock(0, webData, false, null));
   }
 
-  let parsedIdx = 0;
-  let lineCounter = 1;
-  let stanzaCounter = 1;
+  const mappedVerses = mapVersesToParsed(verses, parsed);
+  let lastRenderedStanzaIdx = 0;
 
-  verses.forEach((verseText, idx) => {
+  mappedVerses.forEach((entry) => {
+    const idx = entry.verseIndex;
+    const verseText = verses[idx];
+
     // Quebra de estrofe (linha vazia entre versos)
-    if (verseText.trim().length === 0) {
-      stanzaCounter++;
-      const block = createStanzaHeaderBlock(stanzaCounter - 1, webData, true, () => {
+    if (entry.isEmpty) {
+      // Calcula o índice da próxima estrofe apenas quando há versos depois desta quebra
+      const nextVerse = mappedVerses.slice(idx + 1).find(m => !m.isIgnored);
+      const targetStanzaIdx = nextVerse && nextVerse.stanzaIndex > lastRenderedStanzaIdx
+        ? nextVerse.stanzaIndex
+        : lastRenderedStanzaIdx + 1;
+      lastRenderedStanzaIdx = targetStanzaIdx;
+
+      const block = createStanzaHeaderBlock(targetStanzaIdx, webData, true, () => {
         verses.splice(idx, 1);
         salvarRascunhoImediato();
         renderWorkspace();
@@ -1735,8 +1869,8 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
 
     const row = document.createElement('div');
     row.className = 'verse-row';
-    const currentLineNum = lineCounter++;
-    row.dataset.lineNumber = `${currentLineNum}`;
+    row.dataset.verseIndex = `${idx}`;
+    row.dataset.lineNumber = entry.lineNumber !== null ? `${entry.lineNumber}` : '';
 
     // Coluna Esquerda: Verso Editável
     const colLeft = document.createElement('div');
@@ -1744,7 +1878,7 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
 
     const numSpan = document.createElement('span');
     numSpan.className = 'line-num';
-    numSpan.textContent = `${currentLineNum}`;
+    numSpan.textContent = entry.lineNumber !== null ? `${entry.lineNumber}` : '·';
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -1761,10 +1895,7 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        if (debounceUpdateRowTimer) {
-          clearTimeout(debounceUpdateRowTimer);
-          debounceUpdateRowTimer = null;
-        }
+        cancelarUpdateSingleRowLive();
         e.preventDefault();
         if (e.shiftKey) {
           // Shift+Enter insere quebra de estrofe
@@ -1808,111 +1939,26 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
     // Coluna Direita: Escansão Irmã
     const colRight = document.createElement('div');
     colRight.className = 'verse-col-right';
-
-    const vData = parsed[parsedIdx++];
-
-    if (vData) {
-      // Compact Rhyme badge
-      if (vData.rima) {
-        const rhymeBadge = document.createElement('span');
-        rhymeBadge.className = 'badge-rima-compact rhyme-badge';
-        rhymeBadge.setAttribute('role', 'button');
-        rhymeBadge.setAttribute('tabindex', '0');
-
-        let verseIsCliche = false;
-        let clicheMotivo = '';
-        if (webData && Array.isArray(webData.rimas_morfologicas)) {
-          for (const est of webData.rimas_morfologicas) {
-            if (Array.isArray(est.pares)) {
-              for (const p of est.pares) {
-                if (p.eh_cliche && (p.versos[0] === currentLineNum || p.versos[1] === currentLineNum)) {
-                  verseIsCliche = true;
-                  clicheMotivo = p.motivo_cliche || '';
-                  break;
-                }
-              }
-            }
-            if (verseIsCliche) break;
-          }
-        }
-
-        if (verseIsCliche) {
-          rhymeBadge.classList.add('is-cliche');
-          rhymeBadge.innerHTML = `${vData.rima} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
-          rhymeBadge.title = `Rima: ${vData.rima} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
-        } else {
-          rhymeBadge.textContent = vData.rima;
-          const term = vData.rima_terminacao ? ` (som: "${vData.rima_terminacao}")` : '';
-          rhymeBadge.title = `Rima: ${vData.rima}${term} • Clique/toque para ver o diagnóstico`;
-        }
-        vincularBadgeRima(rhymeBadge, vData, currentLineNum, webData);
-        colRight.appendChild(rhymeBadge);
-      }
-
-      // Compact Meter badge: count + icon with tooltip
-      const meterBadge = document.createElement('span');
-      meterBadge.className = 'badge-metro-compact meter-badge';
-      meterBadge.setAttribute('role', 'button');
-      meterBadge.setAttribute('tabindex', '0');
-      meterBadge.title = `${vData.classificacao} (${vData.total_metricas} sílabas métricas) • Clique/toque para ver detalhes do metro`;
-      meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${vData.icone || '#ico-metro-livre'}"></use></svg></span>`;
-      vincularBadgeMetro(meterBadge, vData, currentLineNum);
-      colRight.appendChild(meterBadge);
-
-      // Syllables strip
-      const strip = document.createElement('div');
-      strip.className = 'syllables-strip';
-
-      vData.silabas.forEach(s => {
-        const syl = document.createElement('span');
-        syl.className = 'syl-pill';
-        if (s.tonica) syl.classList.add('tonica');
-        if (s.elidida) syl.classList.add('elidida');
-        if (s.numero_metrico === null) syl.classList.add('extrametrica');
-
-        const idxSpan = document.createElement('span');
-        idxSpan.className = 'idx';
-        idxSpan.textContent = s.numero_metrico !== null ? s.numero_metrico : '·';
-
-        const txtSpan = document.createElement('span');
-        txtSpan.className = 'txt';
-        txtSpan.textContent = s.texto;
-
-        syl.appendChild(idxSpan);
-        syl.appendChild(txtSpan);
-        strip.appendChild(syl);
-
-        if (s.numero_metrico !== null && vData.cesuras && vData.cesuras.includes(s.numero_metrico)) {
-          syl.classList.add('com-cesura');
-          const caesuraDiv = document.createElement('span');
-          caesuraDiv.className = 'caesura-divider';
-          caesuraDiv.title = 'Cesura métrica clássica (divisão em hemistíquios)';
-          caesuraDiv.textContent = '‖';
-          strip.appendChild(caesuraDiv);
-        }
-      });
-
-      colRight.appendChild(strip);
-    } else {
-      const emptySpan = document.createElement('span');
-      emptySpan.style.color = 'var(--text-muted)';
-      emptySpan.style.fontSize = '0.75rem';
-      emptySpan.style.fontStyle = 'italic';
-      emptySpan.textContent = 'Verso vazio';
-      colRight.appendChild(emptySpan);
-    }
+    renderVerseColRight(colRight, entry.vData, entry.lineNumber, webData, entry.isIgnored, entry.isEmpty);
 
     row.appendChild(colLeft);
     row.appendChild(colRight);
     versesContainer.appendChild(row);
   });
+
+  highlightActiveRhymeVerses();
 }
 
 let debounceUpdateRowTimer = null;
-function agendarUpdateSingleRowLive() {
+function cancelarUpdateSingleRowLive() {
   if (debounceUpdateRowTimer) {
     clearTimeout(debounceUpdateRowTimer);
+    debounceUpdateRowTimer = null;
   }
+}
+
+function agendarUpdateSingleRowLive() {
+  cancelarUpdateSingleRowLive();
   debounceUpdateRowTimer = setTimeout(() => {
     updateSingleRowLive();
     debounceUpdateRowTimer = null;
@@ -1926,133 +1972,46 @@ function updateSingleRowLive() {
   const dierese = chkDierese.checked;
   const rima = chkRima.checked;
 
-  let webData = null;
-  let parsed = [];
-  if (poemText.trim().length > 0) {
-    try {
-      const jsonStr = escandir(poemText, 'visual', pontuacao, dierese, castilho, rima);
-      webData = JSON.parse(jsonStr);
-      if (webData && Array.isArray(webData.versos)) {
-        parsed = webData.versos;
-      } else if (Array.isArray(webData)) {
-        parsed = webData;
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }
+  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima);
 
   updateStats(webData);
 
-  const rows = versesContainer.querySelectorAll('.verse-row');
-  let parsedIdx = 0;
+  // Atualiza os blocos de cabeçalho de estrofe (avaliador morfológico de rimas e drawer)
+  const stanzaBlocks = versesContainer.querySelectorAll('.stanza-header-block');
+  stanzaBlocks.forEach((block) => {
+    const stanzaIdx = Number(block.dataset.stanzaIndex);
+    if (Number.isNaN(stanzaIdx)) return;
+    const canDelete = block.dataset.canDelete === '1';
+    populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, block._onDelete);
+  });
 
-  let currentVerseRowIdx = 0;
-  verses.forEach((verseText) => {
-    if (verseText.trim().length === 0) {
-      return; // stanza divider row
+  // Atualiza cada linha de verso pelo índice real em `verses`, sem deslocamento posicional
+  const rowByVerseIndex = new Map();
+  versesContainer.querySelectorAll('.verse-row').forEach((row) => {
+    const vIdx = Number(row.dataset.verseIndex);
+    if (!Number.isNaN(vIdx)) {
+      rowByVerseIndex.set(vIdx, row);
     }
+  });
 
-    const row = rows[currentVerseRowIdx++];
+  const mappedVerses = mapVersesToParsed(verses, parsed);
+  mappedVerses.forEach((entry) => {
+    const row = rowByVerseIndex.get(entry.verseIndex);
     if (!row) return;
+
+    row.dataset.lineNumber = entry.lineNumber !== null ? `${entry.lineNumber}` : '';
+    const numSpan = row.querySelector('.line-num');
+    if (numSpan) {
+      numSpan.textContent = entry.lineNumber !== null ? `${entry.lineNumber}` : '·';
+    }
 
     const colRight = row.querySelector('.verse-col-right');
     if (!colRight) return;
 
-    colRight.innerHTML = '';
-    const vData = parsed[parsedIdx++];
-
-    if (vData) {
-      // Compact Rhyme badge
-      if (vData.rima) {
-        const rhymeBadge = document.createElement('span');
-        rhymeBadge.className = 'badge-rima-compact rhyme-badge';
-        rhymeBadge.setAttribute('role', 'button');
-        rhymeBadge.setAttribute('tabindex', '0');
-        const lineNum = currentVerseRowIdx; // currentVerseRowIdx is 1-based line number
-
-        let verseIsCliche = false;
-        let clicheMotivo = '';
-        if (webData && Array.isArray(webData.rimas_morfologicas)) {
-          for (const est of webData.rimas_morfologicas) {
-            if (Array.isArray(est.pares)) {
-              for (const p of est.pares) {
-                if (p.eh_cliche && (p.versos[0] === lineNum || p.versos[1] === lineNum)) {
-                  verseIsCliche = true;
-                  clicheMotivo = p.motivo_cliche || '';
-                  break;
-                }
-              }
-            }
-            if (verseIsCliche) break;
-          }
-        }
-
-        if (verseIsCliche) {
-          rhymeBadge.classList.add('is-cliche');
-          rhymeBadge.innerHTML = `${vData.rima} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
-          rhymeBadge.title = `Rima: ${vData.rima} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
-        } else {
-          rhymeBadge.textContent = vData.rima;
-          const term = vData.rima_terminacao ? ` (som: "${vData.rima_terminacao}")` : '';
-          rhymeBadge.title = `Rima: ${vData.rima}${term} • Clique/toque para ver o diagnóstico`;
-        }
-        vincularBadgeRima(rhymeBadge, vData, lineNum, webData);
-        colRight.appendChild(rhymeBadge);
-      }
-
-      // Compact Meter badge: count + icon with tooltip
-      const meterBadge = document.createElement('span');
-      meterBadge.className = 'badge-metro-compact meter-badge';
-      meterBadge.setAttribute('role', 'button');
-      meterBadge.setAttribute('tabindex', '0');
-      meterBadge.title = `${vData.classificacao} (${vData.total_metricas} sílabas métricas) • Clique/toque para ver detalhes do metro`;
-      meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${vData.icone || '#ico-metro-livre'}"></use></svg></span>`;
-      vincularBadgeMetro(meterBadge, vData, currentVerseRowIdx);
-      colRight.appendChild(meterBadge);
-
-      const strip = document.createElement('div');
-      strip.className = 'syllables-strip';
-
-      vData.silabas.forEach(s => {
-        const syl = document.createElement('span');
-        syl.className = 'syl-pill';
-        if (s.tonica) syl.classList.add('tonica');
-        if (s.elidida) syl.classList.add('elidida');
-        if (s.numero_metrico === null) syl.classList.add('extrametrica');
-
-        const idxSpan = document.createElement('span');
-        idxSpan.className = 'idx';
-        idxSpan.textContent = s.numero_metrico !== null ? s.numero_metrico : '·';
-
-        const txtSpan = document.createElement('span');
-        txtSpan.className = 'txt';
-        txtSpan.textContent = s.texto;
-
-        syl.appendChild(idxSpan);
-        syl.appendChild(txtSpan);
-        strip.appendChild(syl);
-
-        if (s.numero_metrico !== null && vData.cesuras && vData.cesuras.includes(s.numero_metrico)) {
-          syl.classList.add('com-cesura');
-          const caesuraDiv = document.createElement('span');
-          caesuraDiv.className = 'caesura-divider';
-          caesuraDiv.title = 'Cesura métrica clássica (divisão em hemistíquios)';
-          caesuraDiv.textContent = '‖';
-          strip.appendChild(caesuraDiv);
-        }
-      });
-
-      colRight.appendChild(strip);
-    } else {
-      const emptySpan = document.createElement('span');
-      emptySpan.style.color = 'var(--text-muted)';
-      emptySpan.style.fontSize = '0.75rem';
-      emptySpan.style.fontStyle = 'italic';
-      emptySpan.textContent = 'Verso vazio';
-      colRight.appendChild(emptySpan);
-    }
+    renderVerseColRight(colRight, entry.vData, entry.lineNumber, webData, entry.isIgnored, entry.isEmpty);
   });
+
+  highlightActiveRhymeVerses();
 }
 
 function focusVerse(index) {
