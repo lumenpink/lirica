@@ -1,6 +1,6 @@
 [package]
 name = "lirica"
-version = "1.1.0-dev.10+20261130.2e0ff56"
+version = "1.1.0-dev.12+20261203.bfd9137"
 edition = "2021"
 description = "Laboratório métrico e escansão poética em WebAssembly"
 license = "Apache-2.0"

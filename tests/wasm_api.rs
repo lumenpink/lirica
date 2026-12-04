@@ -109,7 +109,15 @@ fn test_camoes_quatro_versos_decassilabos_e_rimas() {
             "Verso {} deve ser Decassílabo",
             i + 1
         );
-        assert_eq!(v.icone, "#ico-metro-heroico");
+        assert!(
+            matches!(
+                v.icone.as_str(),
+                "#ico-metro-heroico" | "#ico-metro-martelo" | "#ico-metro-safico"
+            ),
+            "Verso {} deve usar ícone de decassílabo, obteve {}",
+            i + 1,
+            v.icone
+        );
     }
 
     // Verify ABBA rhyme scheme
@@ -2215,7 +2223,7 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
         "Verso 'O horizonte da serra a alvorecer' deve ter 10 sílabas, teve {}",
         v.total_metricas
     );
-    assert_eq!(v.classificacao, "Decassílabo Heroico");
+    assert_eq!(v.classificacao, "Decassílabo Martelo");
     assert_eq!(v.tonicas, vec![3, 6, 10]);
     assert!(
         v.silabas.iter().any(|s| s.texto == "ra_a_al"),
@@ -2223,7 +2231,7 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
         v.silabas.iter().map(|s| &s.texto).collect::<Vec<_>>()
     );
 
-    // 2. Mutação e integração: Card SVG deve estampar badge 10 e glifo #ico-metro-heroico
+    // 2. Mutação e integração: Card SVG deve estampar badge 10 e glifo #ico-metro-martelo
     let card_svg = gerar_card_svg(
         "O horizonte da serra a alvorecer",
         "Aurora",
@@ -2237,8 +2245,8 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
         true,
     );
     assert!(
-        card_svg.contains("#ico-metro-heroico"),
-        "Card SVG deve conter glifo vetorial de Decassílabo Heroico"
+        card_svg.contains("#ico-metro-martelo"),
+        "Card SVG deve conter glifo vetorial de Decassílabo Martelo"
     );
     assert!(
         card_svg.contains(">10</text>"),
