@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gabarito Canônico (Ground Truth) — Lírica // Documentação</title>
-  <meta name="description" content="O benchmark e gabarito canônico de 61 poemas auditados do Trovadorismo ao Modernismo e tradições populares: validação matemática estrita verso a verso no Lírica.">
+  <meta name="description" content="O benchmark e gabarito canônico de 62 poemas auditados do Trovadorismo ao Modernismo e tradições populares: validação matemática estrita verso a verso no Lírica.">
   <link rel="stylesheet" href="../style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.85em%22 font-size=%2280%22 fill=%22%234a2c2a%22>❦</text></svg>">
   <style>
@@ -69,18 +69,18 @@
         Em processamento de linguagem natural e avaliação métrica computacional, muitos projetos adotam cortes frouxos de assertividade probabilística (como <em>"se 70% ou 80% dos versos estiverem certos, o teste passa"</em>).
       </p>
       <p>
-        O <strong>Lírica</strong> recusa esse paradigma. Em poesia de forma fixa clássica, <strong>um único verso errado invalida a arquitetura métrica da peça</strong>. Para combater falsos positivos silenciosos, todo o motor <code>joaju-lirica</code> é verificado por um <strong>Gabarito Canônico estrito</strong> (<code>tests/corpus/gabarito_canonico.json</code>) contendo 61 obras-primas canônicas de referência e uma matriz de 106 mutações declarativas de estresse auditadas verso a verso.
+        O <strong>Lírica</strong> recusa esse paradigma. Em poesia de forma fixa clássica, <strong>um único verso errado invalida a arquitetura métrica da peça</strong>. Para combater falsos positivos silenciosos, todo o motor <code>joaju-lirica</code> é verificado por um <strong>Gabarito Canônico estrito</strong> (<code>tests/corpus/gabarito_canonico.json</code>) contendo 62 obras canônicas de referência (628 versos) e uma matriz de 125 mutações declarativas de estresse auditadas verso a verso, do Trovadorismo ao cordel de Leandro Gomes de Barros e ao Galope à Beira-Mar.
       </p>
 
       <div style="background-color: var(--bg-tertiary); padding: 1rem; border-left: 3px solid var(--accent-green); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
         <strong>Conformidade Estrita nos Grandes Clássicos:</strong>
-        <p>Todos os sonetos de Luís de Camões, o soneto shakespeariano <em>Profana</em>, os sonetos spenserianos, as sonetilhas, as sextilhas e septilhas de Cordel (incluindo <em>O Romance do Pavão Misterioso</em>), a Pajada Gaúcha, o Galope à Beira-Mar, a estrofe 1 de <em>Os Lusíadas</em>, a <em>Canção do Exílio</em> de Gonçalves Dias e os sonetos de Vinícius de Moraes atingem <strong>100% de conformidade exata</strong> verso a verso no benchmark.</p>
+        <p>O corpus contém apenas textos em domínio público ou dedicados a ele (as sentinelas fonotáticas foram dedicadas ao domínio público pela autora em 2026-12-12). Desvios conhecidos do motor são registrados numa allowlist exata no repositório do <code>joaju-lirica</code>: desvio novo falha o teste, e corrigir um desvio sem atualizar a lista também falha.</p>
       </div>
     </section>
 
     <section class="doc-section">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <h2>Corpus Histórico Auditado (61 Poemas Canônicos e 106 Mutações de Estresse)</h2>
+        <h2>Corpus Histórico Auditado (62 Poemas Canônicos, 628 Versos e 125 Mutações de Estresse)</h2>
         <input type="text" id="gabarito-search" class="search-box" placeholder="Buscar por título, autor ou época...">
       </div>
 
