@@ -533,8 +533,8 @@ fn test_site_gabarito_e_mutacoes_wasm() {
 
     assert_eq!(
         poemas.len(),
-        62,
-        "Gabarito canônico deve ter exatamente 62 poemas puros"
+        67,
+        "Gabarito canônico deve ter exatamente 67 poemas puros"
     );
 
     let total_mutacoes: usize = poemas.iter().map(|p| p.mutacoes.len()).sum();

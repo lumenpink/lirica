@@ -12,8 +12,8 @@ fn test_site_gabarito_sync_count_and_pieces() {
         .expect("gabarito deve ser um array JSON");
     assert_eq!(
         array.len(),
-        62,
-        "site/gabarito.json deve conter exatamente 62 poemas (corpus joaju-lirica 1.0.1-dev.13)"
+        67,
+        "site/gabarito.json deve conter exatamente 67 poemas (corpus joaju-lirica 1.0.1-dev.14)"
     );
 
     let total_versos: usize = array
@@ -26,8 +26,8 @@ fn test_site_gabarito_sync_count_and_pieces() {
         })
         .sum();
     assert_eq!(
-        total_versos, 628,
-        "site/gabarito.json deve somar 628 versos esperados"
+        total_versos, 681,
+        "site/gabarito.json deve somar 681 versos esperados"
     );
 
     let ids: Vec<&str> = array
@@ -106,8 +106,8 @@ fn test_site_gabarito_html_documentation() {
     let html = fs::read_to_string("site/docs/gabarito.html")
         .expect("site/docs/gabarito.html deve existir");
     assert!(
-        html.contains("62 obras canônicas"),
-        "site/docs/gabarito.html deve citar 62 obras canônicas"
+        html.contains("67 obras canônicas"),
+        "site/docs/gabarito.html deve citar 67 obras canônicas"
     );
     assert!(
         html.contains("125 mutações declarativas"),
@@ -148,6 +148,14 @@ fn test_exemplo_camoes_classifica_heroico_com_motor_novo() {
     assert!(
         heroicos >= 11,
         "soneto do Camões deve ser predominantemente Heroico (obtido {heroicos}/14)"
+    );
+    let martelos = versos
+        .iter()
+        .filter(|v| v["classificacao"] == "Decassílabo Martelo")
+        .count();
+    assert_eq!(
+        martelos, 0,
+        "nenhum verso do soneto heroico do Camões deve sair Martelo (veto de tônica na 5ª)"
     );
     assert_eq!(
         web["forma_poetica"]["nome"], "Soneto Italiano (Petrarquiano)",

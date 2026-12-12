@@ -3707,12 +3707,130 @@
     "elidir_pontuacao": true,
     "versos_esperados": [
       10,
-      8,
+      7,
       10,
       10,
       10
     ],
     "texto": "O horizonte da serra a alvorecer\nA serra a águia viu passar\nDeixou a terra e a esperança ao longe\nQue como o acidente em seu sujeito\nPorém a onda logo o arrebatou",
+    "mutacoes": []
+  },
+  {
+    "id": "leandro_cavalo_terceira_sextilha",
+    "titulo": "O cavalo que defecava dinheiro (terceira sextilha)",
+    "autor": "Leandro Gomes de Barros",
+    "epoca": "Cordel Tradicional",
+    "metro_esperado": 7,
+    "forma_esperada": "Sextilha de Cordel",
+    "elidir_pontuacao": true,
+    "versos_esperados": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "texto": "Se vendo o compadre pobre\nNaquela vida privada\nFoi trabalhar nos engenhos\nLonge da sua morada\nNa volta trouxe um cavalo\nQue não servia pra nada.",
+    "mutacoes": []
+  },
+  {
+    "id": "florbela_vaidade",
+    "titulo": "Vaidade",
+    "autor": "Florbela Espanca",
+    "epoca": "Modernismo",
+    "metro_esperado": 10,
+    "forma_esperada": "Soneto Italiano (Petrarquiano)",
+    "elidir_pontuacao": true,
+    "versos_esperados": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "texto": "Sonho que sou a Poetisa eleita,\nAquela que diz tudo e tudo sabe,\nQue tem a inspiração pura e perfeita,\nQue reúne num verso a imensidade!\n\nSonho que um verso meu tem claridade\nPara encher todo o mundo! E que deleita\nMesmo aqueles que morrem de saudade!\nMesmo os de alma profunda e insatisfeita!\n\nSonho que sou Alguém cá neste mundo...\nAquela de saber vasto e profundo,\nAos pés de quem a terra anda curvada!\n\nE quando mais no céu eu vou sonhando,\nE quando mais no alto ando voando,\nAcordo do meu sonho... E não sou nada!...",
+    "mutacoes": []
+  },
+  {
+    "id": "sentinelas_elisao_ternaria",
+    "titulo": "Sentinelas de Elisão Ternária e Pares Mínimos",
+    "autor": "Lumen Pink (Oráculo Fonotático)",
+    "epoca": "Lírica Computacional",
+    "metro_esperado": null,
+    "forma_esperada": null,
+    "elidir_pontuacao": true,
+    "versos_esperados": [
+      7,
+      8,
+      8,
+      7,
+      8,
+      7,
+      7,
+      9,
+      8,
+      7,
+      8
+    ],
+    "texto": "A casa é a mesma da esquina\nO rio é um caminho de prata\nNa praia a onda bateu na pedra\nCanta para o amor da terra\nCintila e ao longe o sino toca\nSe a alma canta, o corpo dança\nToca-a e canta sem parar\nCanta como o rio corre manso\nServia a ela sem dizer\nServia a alma sem dizer\nÉ um rio de prata e ouro",
+    "mutacoes": []
+  },
+  {
+    "id": "sentinelas_hiato_sinerese",
+    "titulo": "Sentinelas de Hiato Lexical, Sinérese e Diérese",
+    "autor": "Lumen Pink (Oráculo Fonotático)",
+    "epoca": "Lírica Computacional",
+    "metro_esperado": null,
+    "forma_esperada": null,
+    "elidir_pontuacao": true,
+    "versos_esperados": [
+      8,
+      9,
+      9,
+      8,
+      6,
+      7,
+      6,
+      8,
+      8,
+      8,
+      8,
+      9
+    ],
+    "texto": "Ainda canta a cotovia\nA rainha canta na varanda\nA bainha branca da bandeira\nCaindo a chuva molha a terra\nConta a história da aldeia\nCanta a glória do passado\nGuarda a mágoa no peito\nUm véu etéreo cobre a serra\nA poesia canta e chora\nNo dia claro o rio canta\nToca a viola na varanda\nUma série de cantos antigos",
+    "mutacoes": []
+  },
+  {
+    "id": "sentinelas_martelo_agalopado",
+    "titulo": "Sentinelas de Martelo Agalopado",
+    "autor": "Lumen Pink (Oráculo Fonotático)",
+    "epoca": "Lírica Computacional",
+    "metro_esperado": 10,
+    "forma_esperada": "Martelo Agalopado",
+    "elidir_pontuacao": true,
+    "versos_esperados": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "texto": "Na manhã de verão para o sertão\nNa varanda do povo a poesia\nNo terreiro da vila a melodia\nAo romper da manhã para o rincão\nVou cantar na varanda uma canção\nAo romper da manhã vem o cantor\nVou cantar na varanda com tambor\nNa manhã de verão com alvorada\nAo romper da manhã com madrugada\nVou cantar na varanda para a flor",
     "mutacoes": []
   }
 ]
