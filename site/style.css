@@ -2139,3 +2139,117 @@ body {
 }
 
 
+
+/* ==========================================================================
+   Rascunhos sem perda e versionamento (Ticket #52)
+   ========================================================================== */
+
+.aviso-armazenamento {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1.5rem;
+  background-color: var(--accent-gold-soft);
+  border-bottom: 1px solid var(--accent-gold);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.aviso-armazenamento[hidden] {
+  display: none;
+}
+
+.aviso-armazenamento-acoes {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.indicador-salvamento[data-estado="salvo"] {
+  color: var(--accent-green);
+}
+
+.indicador-salvamento[data-estado="editando"] {
+  color: var(--accent-gold);
+}
+
+.indicador-salvamento[data-estado="erro"],
+.indicador-salvamento[data-estado="protegido"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.toast-desfazer {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(92vw, 560px);
+  padding: 0.65rem 1rem;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.toast-desfazer[hidden] {
+  display: none;
+}
+
+.historico-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+}
+
+.historico-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+
+.historico-diff {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-linha.diff-removido {
+  color: var(--accent);
+}
+
+.diff-linha.diff-adicionado {
+  color: var(--accent-green);
+}
+
+.diff-linha.diff-igual {
+  color: var(--text-secondary);
+}
+
+.historico-diff-legenda {
+  margin-top: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}

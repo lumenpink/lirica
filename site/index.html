@@ -137,6 +137,16 @@
     </div>
   </header>
 
+  <!-- Aviso de armazenamento: corrompido/cheio, sem sobrescrita silenciosa (Ticket #52) -->
+  <div id="aviso-armazenamento" class="aviso-armazenamento" role="alert" hidden>
+    <p id="aviso-armazenamento-texto"></p>
+    <div class="aviso-armazenamento-acoes">
+      <button id="btn-aviso-baixar-bruto" class="btn-ghost-sm">Baixar dados brutos</button>
+      <button id="btn-aviso-descartar" class="btn-ghost-sm">Descartar e recomeçar</button>
+      <button id="btn-aviso-exportar-backup" class="btn-ghost-sm" hidden>Exportar backup JSON</button>
+    </div>
+  </div>
+
   <main class="app-main">
     <!-- Painel de Diagnóstico Poético Superior (Peça Poética & Rimas) -->
     <section class="poetic-analysis-dashboard" aria-label="Painel de Diagnóstico Poético">
@@ -193,12 +203,14 @@
         <span id="counter-versos" class="status-badge">4 versos</span>
         <span id="counter-estrofes" class="status-badge" style="display: none;">1 estrofe</span>
         <span id="scheme-badge" class="status-badge scheme" title="Esquema rímico detectado">Rima: ABBA</span>
+        <span id="indicador-salvamento" class="status-badge indicador-salvamento" data-estado="salvo" role="status" aria-live="polite">Salvo neste navegador</span>
       </div>
       <div class="actions-right">
         <button id="btn-toggle-raw" class="btn-ghost" title="Alternar entre editor verso a verso e bloco de texto livre">Modo Texto Livre</button>
         <button id="btn-add-estrofe" class="btn-ghost" title="Inserir quebra de estrofe (+ linha em branco)">+ Nova Estrofe</button>
         <button id="btn-add-verso" class="btn-ghost" title="Adicionar novo verso">+ Adicionar Verso</button>
-        <button id="btn-limpar" class="btn-ghost" title="Limpar editor">Limpar</button>
+        <button id="btn-guardar-versao" class="btn-ghost" title="Guardar uma versão manual deste poema no histórico do rascunho">Guardar versão</button>
+        <button id="btn-limpar" class="btn-ghost" title="Arquivar o poema atual nos rascunhos e começar em branco">Limpar</button>
         <button id="btn-copiar" class="btn-ghost" title="Copiar análise escansiva">Copiar</button>
       </div>
     </div>
@@ -594,6 +606,39 @@
         <button id="btn-fechar-modal-rascunhos-bottom" class="btn-ghost">Fechar</button>
       </div>
     </div>
+  </div>
+
+  <!-- Modal de Histórico de Versões (Ticket #52) -->
+  <div id="modal-historico" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-historico-titulo">
+    <div class="modal-container modal-drafts-container">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2 id="modal-historico-titulo" class="modal-title">Histórico de versões</h2>
+          <p class="modal-subtitle">Restaurar cria uma versão nova: o passado nunca é sobrescrito. Diff verso a verso contra o texto atual.</p>
+        </div>
+        <button id="btn-fechar-modal-historico" class="modal-close-btn" aria-label="Fechar histórico de versões">✕</button>
+      </div>
+      <div class="modal-body modal-drafts-body">
+        <div class="drafts-toolbar">
+          <button id="btn-guardar-versao-historico" class="btn-primary-sm" title="Guardar uma versão manual com nota opcional">
+            Guardar versão agora
+          </button>
+        </div>
+        <div id="lista-historico" class="drafts-list" role="list" aria-label="Versões guardadas deste rascunho">
+          <!-- Versões renderizadas dinamicamente via JS -->
+        </div>
+      </div>
+      <div class="modal-footer modal-drafts-footer">
+        <span class="modal-footer-hint">Até 50 versões automáticas por rascunho; manuais sem limite e nunca apagadas em silêncio.</span>
+        <button id="btn-fechar-modal-historico-bottom" class="btn-ghost">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de desfazer (limpar, excluir, duplicar) -->
+  <div id="toast-desfazer" class="toast-desfazer" role="status" aria-live="polite" hidden>
+    <span id="toast-desfazer-texto"></span>
+    <button id="btn-toast-desfazer" class="btn-ghost-sm">Desfazer</button>
   </div>
 
   <footer class="app-footer">
