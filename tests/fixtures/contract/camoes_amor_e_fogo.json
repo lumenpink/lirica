@@ -1,0 +1,2108 @@
+{
+  "autor": null,
+  "avisos": [],
+  "config": {
+    "analisar_rima": true,
+    "contagem_castilho": true,
+    "dierese_crescente": false,
+    "elidir_pontuacao": true,
+    "metro_alvo": null
+  },
+  "engine_version": "<engine_version>",
+  "esquema_rima": "ABBAABBACDCDCD",
+  "estrofes": [
+    {
+      "indice": 0,
+      "versos": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "indice": 1,
+      "versos": [
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "indice": 2,
+      "versos": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "indice": 3,
+      "versos": [
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "forma": {
+    "codigo": "soneto_italiano",
+    "confianca_percentual": 100,
+    "descricao": "Forma lírica suprema introduzida por Francesco Petrarca e consolidada em português por Camões. 14 versos em Decassílabo (10 sílabas) estruturados em dois quartetos e dois tercetos (4+4+3+3).",
+    "estrutura_detectada": "4 + 4 + 3 + 3 = 14 versos",
+    "nome": "Soneto Italiano (Petrarquiano)",
+    "observacoes": [],
+    "padrao_esperado": "14 versos em Decassílabo (10 sílabas) (4+4+3+3) | Rimas ABBA ABBA CDC DCD"
+  },
+  "rimas": {
+    "avaliacao": {
+      "esquema": "ABBAABBACDCDCD",
+      "percentual_rimado": 100,
+      "pureza_acustica": "Consoante (Perfeita)",
+      "tipo_disposicao": "Mista Clássica (Interpoladas nas Quadras)"
+    },
+    "pares": [
+      {
+        "auditoria": "MesmaClasse(PosMask(2))",
+        "classes_morfologicas": [
+          [
+            "Verbo"
+          ],
+          [
+            "Verbo"
+          ]
+        ],
+        "eh_cliche": false,
+        "estrofe": 0,
+        "explicacao_prosa": "Rima pobre entre palavras da mesma classe gramatical (verbo), comum e espontânea na tradição lírica.",
+        "motivo_cliche": null,
+        "qualidade": {
+          "codigo": "pobre",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "ver",
+          "doer"
+        ],
+        "versos": [
+          1,
+          4
+        ]
+      },
+      {
+        "auditoria": "ClassesDistintas(PosMask(2), PosMask(4))",
+        "classes_morfologicas": [
+          [
+            "Verbo"
+          ],
+          [
+            "Adjetivo"
+          ]
+        ],
+        "eh_cliche": false,
+        "estrofe": 0,
+        "explicacao_prosa": "Rima rica entre classes gramaticais diferentes (verbo × adjetivo), agregando variedade e expressividade à estrofe.",
+        "motivo_cliche": null,
+        "qualidade": {
+          "codigo": "rica",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "sente",
+          "descontente"
+        ],
+        "versos": [
+          2,
+          3
+        ]
+      },
+      {
+        "auditoria": "MesmaClasse(PosMask(2))",
+        "classes_morfologicas": [
+          [
+            "Verbo"
+          ],
+          [
+            "Verbo"
+          ]
+        ],
+        "eh_cliche": false,
+        "estrofe": 1,
+        "explicacao_prosa": "Rima pobre entre palavras da mesma classe gramatical (verbo), comum e espontânea na tradição lírica.",
+        "motivo_cliche": null,
+        "qualidade": {
+          "codigo": "pobre",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "querer",
+          "perder"
+        ],
+        "versos": [
+          5,
+          8
+        ]
+      },
+      {
+        "auditoria": "ClassesDistintas(PosMask(1), PosMask(4))",
+        "classes_morfologicas": [
+          [
+            "Substantivo"
+          ],
+          [
+            "Adjetivo"
+          ]
+        ],
+        "eh_cliche": false,
+        "estrofe": 1,
+        "explicacao_prosa": "Rima rica entre classes gramaticais diferentes (substantivo × adjetivo), agregando variedade e expressividade à estrofe.",
+        "motivo_cliche": null,
+        "qualidade": {
+          "codigo": "rica",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "gente",
+          "contente"
+        ],
+        "versos": [
+          6,
+          7
+        ]
+      },
+      {
+        "auditoria": "MesmaClasse(PosMask(1))",
+        "classes_morfologicas": [
+          [
+            "Substantivo"
+          ],
+          [
+            "Substantivo"
+          ]
+        ],
+        "eh_cliche": false,
+        "estrofe": 2,
+        "explicacao_prosa": "Rima pobre entre palavras da mesma classe gramatical (substantivo), comum e espontânea na tradição lírica.",
+        "motivo_cliche": null,
+        "qualidade": {
+          "codigo": "pobre",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "vontade",
+          "lealdade"
+        ],
+        "versos": [
+          9,
+          11
+        ]
+      },
+      {
+        "auditoria": "MesmaClasse(PosMask(1))",
+        "classes_morfologicas": [
+          [
+            "Substantivo"
+          ],
+          [
+            "Substantivo"
+          ]
+        ],
+        "eh_cliche": true,
+        "estrofe": 3,
+        "explicacao_prosa": "Rima pobre entre palavras da mesma classe gramatical (substantivo), comum e espontânea na tradição lírica.",
+        "motivo_cliche": "Clichê lírico: amor x favor",
+        "qualidade": {
+          "codigo": "pobre",
+          "detalhe": null,
+          "grau": "confirmada"
+        },
+        "tokens": [
+          "favor",
+          "Amor"
+        ],
+        "versos": [
+          12,
+          14
+        ]
+      }
+    ]
+  },
+  "schema_version": "1.0",
+  "titulo": null,
+  "versos": [
+    {
+      "cesuras": [
+        5
+      ],
+      "estrofe": 0,
+      "indice": 1,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "Amor é fogo que arde sem se ver,",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "A",
+        "terminacao": "-er"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 1,
+            "inicio": 0
+          },
+          "texto": "A",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 4,
+            "inicio": 1
+          },
+          "texto": "mor",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 7,
+            "inicio": 5
+          },
+          "texto": "é",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 10,
+            "inicio": 8
+          },
+          "texto": "fo",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 12,
+            "inicio": 10
+          },
+          "texto": "go",
+          "tonica": false
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 13
+          },
+          "texto": "que_ar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 21,
+            "inicio": 19
+          },
+          "texto": "de",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 25,
+            "inicio": 22
+          },
+          "texto": "sem",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 32,
+            "inicio": 29
+          },
+          "texto": "ver",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        2,
+        3,
+        4,
+        6,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        6
+      ],
+      "estrofe": 0,
+      "indice": 2,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É ferida que dói e não se sente;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "B",
+        "terminacao": "-ente"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 5,
+            "inicio": 3
+          },
+          "texto": "fe",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 7,
+            "inicio": 5
+          },
+          "texto": "ri",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 9,
+            "inicio": 7
+          },
+          "texto": "da",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 13,
+            "inicio": 10
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 18,
+            "inicio": 14
+          },
+          "texto": "dói",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 20,
+            "inicio": 19
+          },
+          "texto": "e",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 25,
+            "inicio": 21
+          },
+          "texto": "não",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 32,
+            "inicio": 29
+          },
+          "texto": "sen",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 34,
+            "inicio": 32
+          },
+          "texto": "te",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        3,
+        6,
+        8,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 0,
+      "indice": 3,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É um contentamento descontente,",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "B",
+        "terminacao": "-ente"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 5,
+            "inicio": 3
+          },
+          "texto": "um",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 9,
+            "inicio": 6
+          },
+          "texto": "con",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 12,
+            "inicio": 9
+          },
+          "texto": "ten",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 14,
+            "inicio": 12
+          },
+          "texto": "ta",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 17,
+            "inicio": 14
+          },
+          "texto": "men",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 19,
+            "inicio": 17
+          },
+          "texto": "to",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 23,
+            "inicio": 20
+          },
+          "texto": "des",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 26,
+            "inicio": 23
+          },
+          "texto": "con",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 29,
+            "inicio": 26
+          },
+          "texto": "ten",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 31,
+            "inicio": 29
+          },
+          "texto": "te",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        6,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 0,
+      "indice": 4,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É dor que desatina sem doer.",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "A",
+        "terminacao": "-er"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 3
+          },
+          "texto": "dor",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 10,
+            "inicio": 7
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 13,
+            "inicio": 11
+          },
+          "texto": "de",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 15,
+            "inicio": 13
+          },
+          "texto": "sa",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 17,
+            "inicio": 15
+          },
+          "texto": "ti",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 19,
+            "inicio": 17
+          },
+          "texto": "na",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 23,
+            "inicio": 20
+          },
+          "texto": "sem",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 26,
+            "inicio": 24
+          },
+          "texto": "do",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "er",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        1,
+        2,
+        6,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        6
+      ],
+      "estrofe": 1,
+      "indice": 5,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É um não querer mais que bem querer;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "A",
+        "terminacao": "-er"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 5,
+            "inicio": 3
+          },
+          "texto": "um",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 10,
+            "inicio": 6
+          },
+          "texto": "não",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 14,
+            "inicio": 11
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 17,
+            "inicio": 14
+          },
+          "texto": "rer",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 22,
+            "inicio": 18
+          },
+          "texto": "mais",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 26,
+            "inicio": 23
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 30,
+            "inicio": 27
+          },
+          "texto": "bem",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 34,
+            "inicio": 31
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 37,
+            "inicio": 34
+          },
+          "texto": "rer",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        4
+      ],
+      "estrofe": 1,
+      "indice": 6,
+      "metro": {
+        "codigo": "decassilabo",
+        "icone": "📜",
+        "rotulo": "Decassílabo"
+      },
+      "original": "É um andar solitário entre a gente;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "B",
+        "terminacao": "-ente"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 5,
+            "inicio": 3
+          },
+          "texto": "um",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 8,
+            "inicio": 6
+          },
+          "texto": "an",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 11,
+            "inicio": 8
+          },
+          "texto": "dar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 14,
+            "inicio": 12
+          },
+          "texto": "so",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 16,
+            "inicio": 14
+          },
+          "texto": "li",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 19,
+            "inicio": 16
+          },
+          "texto": "tá",
+          "tonica": true
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 25,
+            "inicio": 19
+          },
+          "texto": "rio_en",
+          "tonica": false
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 30,
+            "inicio": 25
+          },
+          "texto": "tre_a",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 34,
+            "inicio": 31
+          },
+          "texto": "gen",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 36,
+            "inicio": 34
+          },
+          "texto": "te",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        4,
+        7,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 1,
+      "indice": 7,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É nunca contentar-se de contente;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "B",
+        "terminacao": "-ente"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 3
+          },
+          "texto": "nun",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 8,
+            "inicio": 6
+          },
+          "texto": "ca",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 12,
+            "inicio": 9
+          },
+          "texto": "con",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 15,
+            "inicio": 12
+          },
+          "texto": "ten",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 15
+          },
+          "texto": "tar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 21,
+            "inicio": 19
+          },
+          "texto": "se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 24,
+            "inicio": 22
+          },
+          "texto": "de",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 28,
+            "inicio": 25
+          },
+          "texto": "con",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 31,
+            "inicio": 28
+          },
+          "texto": "ten",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 33,
+            "inicio": 31
+          },
+          "texto": "te",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        2,
+        6,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        4
+      ],
+      "estrofe": 1,
+      "indice": 8,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É um cuidar que ganha em se perder.",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "A",
+        "terminacao": "-er"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 5,
+            "inicio": 3
+          },
+          "texto": "um",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 9,
+            "inicio": 6
+          },
+          "texto": "cui",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 12,
+            "inicio": 9
+          },
+          "texto": "dar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 16,
+            "inicio": 13
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 17
+          },
+          "texto": "ga",
+          "tonica": true
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 25,
+            "inicio": 19
+          },
+          "texto": "nha_em",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 32,
+            "inicio": 29
+          },
+          "texto": "per",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 35,
+            "inicio": 32
+          },
+          "texto": "der",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        1,
+        4,
+        6,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 2,
+      "indice": 9,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É querer estar preso por vontade;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "C",
+        "terminacao": "-ade"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 3
+          },
+          "texto": "que",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 9,
+            "inicio": 6
+          },
+          "texto": "rer",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 12,
+            "inicio": 10
+          },
+          "texto": "es",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 15,
+            "inicio": 12
+          },
+          "texto": "tar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 16
+          },
+          "texto": "pre",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 21,
+            "inicio": 19
+          },
+          "texto": "so",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 25,
+            "inicio": 22
+          },
+          "texto": "por",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 29,
+            "inicio": 26
+          },
+          "texto": "von",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 31,
+            "inicio": 29
+          },
+          "texto": "ta",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 33,
+            "inicio": 31
+          },
+          "texto": "de",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        3,
+        5,
+        6,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 2,
+      "indice": 10,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É servir a quem vence, o vencedor;",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "D",
+        "terminacao": "-or"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 3
+          },
+          "texto": "ser",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 9,
+            "inicio": 6
+          },
+          "texto": "vir",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 11,
+            "inicio": 10
+          },
+          "texto": "a",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 16,
+            "inicio": 12
+          },
+          "texto": "quem",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 20,
+            "inicio": 17
+          },
+          "texto": "ven",
+          "tonica": true
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 25,
+            "inicio": 20
+          },
+          "texto": "ce_o",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 29,
+            "inicio": 26
+          },
+          "texto": "ven",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 31,
+            "inicio": 29
+          },
+          "texto": "ce",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 34,
+            "inicio": 31
+          },
+          "texto": "dor",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        1,
+        3,
+        5,
+        6,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        4
+      ],
+      "estrofe": 2,
+      "indice": 11,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "É ter com quem nos mata, lealdade.",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "C",
+        "terminacao": "-ade"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "É",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 3
+          },
+          "texto": "ter",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 10,
+            "inicio": 7
+          },
+          "texto": "com",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 15,
+            "inicio": 11
+          },
+          "texto": "quem",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 19,
+            "inicio": 16
+          },
+          "texto": "nos",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 22,
+            "inicio": 20
+          },
+          "texto": "ma",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 24,
+            "inicio": 22
+          },
+          "texto": "ta",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "le",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 30,
+            "inicio": 28
+          },
+          "texto": "al",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 32,
+            "inicio": 30
+          },
+          "texto": "da",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 34,
+            "inicio": 32
+          },
+          "texto": "de",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        1,
+        2,
+        4,
+        6,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 3,
+      "indice": 12,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "Mas como causar pode seu favor",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "D",
+        "terminacao": "-or"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 3,
+            "inicio": 0
+          },
+          "texto": "Mas",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 4
+          },
+          "texto": "co",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 8,
+            "inicio": 6
+          },
+          "texto": "mo",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 12,
+            "inicio": 9
+          },
+          "texto": "cau",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 15,
+            "inicio": 12
+          },
+          "texto": "sar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 18,
+            "inicio": 16
+          },
+          "texto": "po",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 20,
+            "inicio": 18
+          },
+          "texto": "de",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 24,
+            "inicio": 21
+          },
+          "texto": "seu",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 27,
+            "inicio": 25
+          },
+          "texto": "fa",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 30,
+            "inicio": 27
+          },
+          "texto": "vor",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        5,
+        6,
+        8,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        4
+      ],
+      "estrofe": 3,
+      "indice": 13,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "Nos corações humanos amizade,",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "C",
+        "terminacao": "-ade"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 3,
+            "inicio": 0
+          },
+          "texto": "Nos",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 6,
+            "inicio": 4
+          },
+          "texto": "co",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 8,
+            "inicio": 6
+          },
+          "texto": "ra",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 14,
+            "inicio": 8
+          },
+          "texto": "ções",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 17,
+            "inicio": 15
+          },
+          "texto": "hu",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 17
+          },
+          "texto": "ma",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 22,
+            "inicio": 19
+          },
+          "texto": "nos",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 24,
+            "inicio": 23
+          },
+          "texto": "a",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 26,
+            "inicio": 24
+          },
+          "texto": "mi",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "za",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": null,
+          "span": {
+            "fim": 30,
+            "inicio": 28
+          },
+          "texto": "de",
+          "tonica": false
+        }
+      ],
+      "tonicas": [
+        4,
+        6,
+        10
+      ],
+      "total_foneticas": 11,
+      "total_metricas": 10
+    },
+    {
+      "cesuras": [
+        5
+      ],
+      "estrofe": 3,
+      "indice": 14,
+      "metro": {
+        "codigo": "decassilabo_heroico",
+        "icone": "⚔️",
+        "rotulo": "Decassílabo Heroico"
+      },
+      "original": "Se tão contrário a si é o mesmo Amor?",
+      "override_aplicado": false,
+      "rima": {
+        "letra": "D",
+        "terminacao": "-or"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 2,
+            "inicio": 0
+          },
+          "texto": "Se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 7,
+            "inicio": 3
+          },
+          "texto": "tão",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 11,
+            "inicio": 8
+          },
+          "texto": "con",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 15,
+            "inicio": 11
+          },
+          "texto": "trá",
+          "tonica": true
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 20,
+            "inicio": 15
+          },
+          "texto": "rio_a",
+          "tonica": false
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 26,
+            "inicio": 21
+          },
+          "texto": "si_é",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 28,
+            "inicio": 27
+          },
+          "texto": "o",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 32,
+            "inicio": 29
+          },
+          "texto": "mes",
+          "tonica": true
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 36,
+            "inicio": 32
+          },
+          "texto": "mo_A",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 39,
+            "inicio": 36
+          },
+          "texto": "mor",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "autor": "Luís de Camões",
+  "avisos": [],
+  "config": {
+    "analisar_rima": true,
+    "contagem_castilho": true,
+    "dierese_crescente": false,
+    "elidir_pontuacao": true,
+    "metro_alvo": null
+  },
+  "engine_version": "<engine_version>",
+  "esquema_rima": "A",
+  "estrofes": [
+    {
+      "indice": 0,
+      "versos": [
+        1
+      ]
+    }
+  ],
+  "forma": null,
+  "rimas": {
+    "avaliacao": {
+      "esquema": "A",
+      "percentual_rimado": 0,
+      "pureza_acustica": "Branca (Versos Soltos)",
+      "tipo_disposicao": "Versos Brancos (Sem Rima)"
+    },
+    "pares": []
+  },
+  "schema_version": "1.0",
+  "titulo": "Amor é fogo que arde sem se ver",
+  "versos": [
+    {
+      "cesuras": [
+        7
+      ],
+      "estrofe": 0,
+      "indice": 1,
+      "metro": {
+        "codigo": "decassilabo_martelo",
+        "icone": "🔨",
+        "rotulo": "Decassílabo Martelo"
+      },
+      "original": "Amor é fogo que arde sem se ver,",
+      "override_aplicado": true,
+      "rima": {
+        "letra": "A",
+        "terminacao": "-er"
+      },
+      "silabas": [
+        {
+          "fusao": false,
+          "numero_metrico": 1,
+          "span": {
+            "fim": 1,
+            "inicio": 0
+          },
+          "texto": "A",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 2,
+          "span": {
+            "fim": 4,
+            "inicio": 1
+          },
+          "texto": "mor",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 3,
+          "span": {
+            "fim": 7,
+            "inicio": 5
+          },
+          "texto": "é",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 4,
+          "span": {
+            "fim": 10,
+            "inicio": 8
+          },
+          "texto": "fo",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 5,
+          "span": {
+            "fim": 12,
+            "inicio": 10
+          },
+          "texto": "go",
+          "tonica": false
+        },
+        {
+          "fusao": true,
+          "numero_metrico": 6,
+          "span": {
+            "fim": 19,
+            "inicio": 13
+          },
+          "texto": "que_ar",
+          "tonica": true
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 7,
+          "span": {
+            "fim": 21,
+            "inicio": 19
+          },
+          "texto": "de",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 8,
+          "span": {
+            "fim": 25,
+            "inicio": 22
+          },
+          "texto": "sem",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 9,
+          "span": {
+            "fim": 28,
+            "inicio": 26
+          },
+          "texto": "se",
+          "tonica": false
+        },
+        {
+          "fusao": false,
+          "numero_metrico": 10,
+          "span": {
+            "fim": 32,
+            "inicio": 29
+          },
+          "texto": "ver",
+          "tonica": true
+        }
+      ],
+      "tonicas": [
+        3,
+        6,
+        10
+      ],
+      "total_foneticas": 10,
+      "total_metricas": 10
+    }
+  ]
+}
