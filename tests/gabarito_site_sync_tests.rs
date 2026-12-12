@@ -121,7 +121,7 @@ fn test_site_gabarito_html_documentation() {
 
 #[test]
 fn test_exemplo_camoes_classifica_heroico_com_motor_novo() {
-    use lirica::escandir;
+    use lirica::analisar_contrato;
 
     let json_content =
         fs::read_to_string("site/gabarito.json").expect("site/gabarito.json deve existir");
@@ -133,17 +133,27 @@ fn test_exemplo_camoes_classifica_heroico_com_motor_novo() {
         .find(|p| p["id"] == "camoes_amor_e_fogo")
         .expect("Soneto de Camões deve estar no gabarito");
     let texto = camoes["texto"].as_str().expect("texto do soneto");
-    let saida = escandir(texto, "visual", true, false, true, true);
+    let entrada = serde_json::json!({
+        "texto": texto,
+        "config": {
+            "elidir_pontuacao": true,
+            "dierese_crescente": false,
+            "contagem_castilho": true,
+            "analisar_rima": true
+        }
+    })
+    .to_string();
+    let saida = analisar_contrato(&entrada);
     let web: serde_json::Value = serde_json::from_str(&saida).unwrap();
     let versos = web["versos"].as_array().expect("versos na análise");
     assert_eq!(versos.len(), 14, "soneto deve ter 14 versos");
     assert_eq!(
-        versos[0]["classificacao"], "Decassílabo Heroico",
+        versos[0]["metro"]["codigo"], "decassilabo_heroico",
         "primeiro verso do Camões deve ser Heroico, não Martelo"
     );
     let heroicos = versos
         .iter()
-        .filter(|v| v["classificacao"] == "Decassílabo Heroico")
+        .filter(|v| v["metro"]["codigo"] == "decassilabo_heroico")
         .count();
     assert!(
         heroicos >= 11,
@@ -151,14 +161,14 @@ fn test_exemplo_camoes_classifica_heroico_com_motor_novo() {
     );
     let martelos = versos
         .iter()
-        .filter(|v| v["classificacao"] == "Decassílabo Martelo")
+        .filter(|v| v["metro"]["codigo"] == "decassilabo_martelo")
         .count();
     assert_eq!(
         martelos, 0,
         "nenhum verso do soneto heroico do Camões deve sair Martelo (veto de tônica na 5ª)"
     );
     assert_eq!(
-        web["forma_poetica"]["nome"], "Soneto Italiano (Petrarquiano)",
+        web["forma"]["codigo"], "soneto_italiano",
         "forma do exemplo deve ser o soneto italiano"
     );
 }

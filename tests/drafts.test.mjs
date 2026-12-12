@@ -307,3 +307,70 @@ test('diffVersos marca adicionados, removidos e iguais verso a verso', () => {
   assert.equal(textoVazio('# Só título\n## Só autor\n\n'), true);
   assert.equal(textoVazio('verso'), false);
 });
+
+test('proveniência do contrato acompanha rascunho, versão e backup (#54)', () => {
+  const proveniencia = {
+    schema_version: '1.0',
+    engine_version: '1.0.1-dev.15+20261212.f5d060c',
+    config: {
+      elidir_pontuacao: true,
+      dierese_crescente: false,
+      contagem_castilho: true,
+      analisar_rima: true,
+      metro_alvo: null,
+    },
+  };
+  const loja = lojaNova();
+  loja.carregar();
+  const { rascunho } = loja.salvarAtual({
+    titulo: 'Poema',
+    autor: 'Eu',
+    texto: 'Amor é fogo que arde sem se ver,',
+    configuracao: CONFIG,
+    proveniencia,
+  });
+  assert.deepEqual(rascunho.proveniencia, proveniencia);
+
+  const { versao } = loja.guardarVersao(rascunho.id, {
+    titulo: 'Poema',
+    autor: 'Eu',
+    texto: 'Amor é fogo que arde sem se ver,',
+    configuracao: CONFIG,
+    versaoMotor: proveniencia.engine_version,
+    proveniencia,
+    origem: 'manual',
+  });
+  assert.deepEqual(versao.proveniencia, proveniencia);
+
+  const backup = loja.exportarBackup();
+  assert.deepEqual(backup.rascunhos[0].proveniencia, proveniencia);
+  assert.deepEqual(backup.rascunhos[0].versoes[0].proveniencia, proveniencia);
+});
+
+test('rascunho antigo sem proveniência migra com null, sem quebrar (#54)', () => {
+  const antigo = JSON.stringify([
+    {
+      id: 'antigo',
+      titulo: 'Antigo',
+      autor: '',
+      texto: 'verso antigo',
+      atualizadoEm: '2026-01-01T00:00:00.000Z',
+      versoes: [
+        {
+          id: 'v1',
+          criadoEm: '2026-01-01T00:00:00.000Z',
+          origem: 'manual',
+          titulo: 'Antigo',
+          autor: '',
+          texto: 'verso antigo',
+          versaoMotor: 'desconhecida',
+        },
+      ],
+    },
+  ]);
+  const loja = lojaNova(storageFalso({ [CHAVES.rascunhos]: antigo }));
+  const boot = loja.carregar();
+  assert.equal(boot.acao, 'rascunho');
+  assert.equal(boot.rascunho.proveniencia, null);
+  assert.equal(boot.rascunho.versoes[0].proveniencia, null);
+});

@@ -1,13 +1,193 @@
 use lirica::{
-    carregar_exemplos, escandir, exportar_documento_typst, gerar_card_svg, mapear_id_glifo_metro,
-    versao, AnaliseWeb, ExemploPoema,
+    analisar_contrato, carregar_exemplos, exportar_documento_typst, gerar_card_svg, glifo_metro,
+    renderizar_saida, schema_compativel, versao, versao_motor, versao_schema, ExemploPoema,
 };
+
+// Espelho de teste do contrato JSON do joaju-lirica (schema 1.0): os
+// testes de caracterização leem a resposta do contrato como a
+// interface lê, casando por códigos estáveis.
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct AnaliseContrato {
+    schema_version: String,
+    engine_version: String,
+    config: ConfigContrato,
+    versos: Vec<VersoContrato>,
+    estrofes: Vec<EstrofeContrato>,
+    esquema_rima: Option<String>,
+    forma: Option<FormaContrato>,
+    rimas: RimasContrato,
+    avisos: Vec<AvisoContrato>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct ConfigContrato {
+    elidir_pontuacao: bool,
+    dierese_crescente: bool,
+    contagem_castilho: bool,
+    analisar_rima: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct VersoContrato {
+    original: String,
+    silabas: Vec<SilabaContrato>,
+    total_metricas: usize,
+    tonicas: Vec<usize>,
+    metro: Option<MetroContrato>,
+    cesuras: Vec<usize>,
+    rima: Option<RimaContrato>,
+    override_aplicado: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct SilabaContrato {
+    texto: String,
+    tonica: bool,
+    numero_metrico: Option<usize>,
+    fusao: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct MetroContrato {
+    codigo: String,
+    rotulo: String,
+    icone: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct RimaContrato {
+    letra: String,
+    terminacao: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct EstrofeContrato {
+    indice: usize,
+    versos: Vec<usize>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct FormaContrato {
+    codigo: String,
+    nome: String,
+    confianca_percentual: u8,
+    descricao: String,
+    padrao_esperado: String,
+    estrutura_detectada: String,
+    observacoes: Vec<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct RimasContrato {
+    avaliacao: Option<AvaliacaoContrato>,
+    pares: Vec<ParContrato>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct AvaliacaoContrato {
+    esquema: String,
+    tipo_disposicao: String,
+    pureza_acustica: String,
+    percentual_rimado: u8,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct ParContrato {
+    estrofe: usize,
+    versos: (usize, usize),
+    tokens: (String, String),
+    qualidade: QualidadeContrato,
+    eh_cliche: bool,
+    motivo_cliche: Option<String>,
+    classes_morfologicas: (Vec<String>, Vec<String>),
+    explicacao_prosa: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct QualidadeContrato {
+    codigo: String,
+    grau: String,
+    detalhe: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct AvisoContrato {
+    codigo: String,
+    mensagem: String,
+    verso: Option<usize>,
+}
+
+fn entrada_json(texto: &str, elidir: bool, dierese: bool, castilho: bool, rima: bool) -> String {
+    serde_json::json!({
+        "texto": texto,
+        "config": {
+            "elidir_pontuacao": elidir,
+            "dierese_crescente": dierese,
+            "contagem_castilho": castilho,
+            "analisar_rima": rima,
+        }
+    })
+    .to_string()
+}
+
+fn analisar_texto(
+    texto: &str,
+    elidir: bool,
+    dierese: bool,
+    castilho: bool,
+    rima: bool,
+) -> AnaliseContrato {
+    let saida = analisar_contrato(&entrada_json(texto, elidir, dierese, castilho, rima));
+    serde_json::from_str(&saida).expect("resposta do contrato deve desserializar")
+}
+
+fn renderizar_texto(
+    texto: &str,
+    modo: &str,
+    elidir: bool,
+    dierese: bool,
+    castilho: bool,
+    rima: bool,
+) -> String {
+    renderizar_saida(&entrada_json(texto, elidir, dierese, castilho, rima), modo)
+}
 
 #[test]
 fn test_versao() {
+    // Compatibilidade real, não prefixo (#54): schema maior igual ao
+    // suportado, menor qualquer; "10.0"/"1"/"2.0" são incompatíveis
+    // mesmo compartilhando prefixo com "1.0".
+    assert!(schema_compativel("1.0"));
+    assert!(schema_compativel("1.9"));
+    assert!(!schema_compativel("2.0"));
+    assert!(!schema_compativel("10.0"));
+    assert!(!schema_compativel("1"));
+    assert!(!schema_compativel(""));
+    assert!(schema_compativel(&versao_schema()));
+
+    // A resposta do contrato carrega schema compatível e a versão do
+    // motor que versao_motor() anuncia (proveniência).
+    let web = analisar_texto("Minha terra tem palmeiras", true, false, true, true);
+    assert_eq!(web.schema_version, versao_schema());
+    assert!(schema_compativel(&web.schema_version));
+    assert_eq!(web.engine_version, versao_motor());
+    assert!(web.config.contagem_castilho && web.config.elidir_pontuacao);
+
     let v = versao();
     assert!(!v.is_empty());
-    assert!(v.starts_with("1."));
 }
 
 #[test]
@@ -89,9 +269,7 @@ fn test_carregar_exemplos() {
 #[test]
 fn test_camoes_quatro_versos_decassilabos_e_rimas() {
     let texto = "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.";
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb =
-        serde_json::from_str(&saida).expect("Modo visual deve retornar JSON de AnaliseWeb");
+    let web = analisar_texto(texto, false, false, true, true);
     assert_eq!(web.versos.len(), 4);
     assert_eq!(web.esquema_rima.as_deref(), Some("ABBA"));
 
@@ -104,33 +282,47 @@ fn test_camoes_quatro_versos_decassilabos_e_rimas() {
             v.original,
             v.total_metricas
         );
+        let metro = v.metro.as_ref().expect("metro do contrato");
         assert!(
-            v.classificacao.contains("Decassílabo"),
-            "Verso {} deve ser Decassílabo",
-            i + 1
+            metro.codigo.starts_with("decassilabo"),
+            "Verso {} deve ser Decassílabo (código {})",
+            i + 1,
+            metro.codigo
         );
         assert!(
             matches!(
-                v.icone.as_str(),
+                glifo_metro(&metro.codigo).as_str(),
                 "#ico-metro-heroico" | "#ico-metro-martelo" | "#ico-metro-safico"
             ),
-            "Verso {} deve usar ícone de decassílabo, obteve {}",
+            "Verso {} deve usar glifo de decassílabo, obteve {}",
             i + 1,
-            v.icone
+            glifo_metro(&metro.codigo)
         );
     }
 
     // Verify ABBA rhyme scheme
-    assert_eq!(web.versos[0].rima.as_deref(), Some("A"));
-    assert_eq!(web.versos[1].rima.as_deref(), Some("B"));
-    assert_eq!(web.versos[2].rima.as_deref(), Some("B"));
-    assert_eq!(web.versos[3].rima.as_deref(), Some("A"));
+    assert_eq!(
+        web.versos[0].rima.as_ref().map(|r| r.letra.as_str()),
+        Some("A")
+    );
+    assert_eq!(
+        web.versos[1].rima.as_ref().map(|r| r.letra.as_str()),
+        Some("B")
+    );
+    assert_eq!(
+        web.versos[2].rima.as_ref().map(|r| r.letra.as_str()),
+        Some("B")
+    );
+    assert_eq!(
+        web.versos[3].rima.as_ref().map(|r| r.letra.as_str()),
+        Some("A")
+    );
 }
 
 #[test]
 fn test_escandir_painel() {
     let texto = "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;";
-    let saida = escandir(texto, "painel", false, false, true, true);
+    let saida = renderizar_texto(texto, "painel", false, false, true, true);
     assert!(saida.contains("10"));
     assert!(saida.contains("Decassílabo"));
 }
@@ -138,35 +330,33 @@ fn test_escandir_painel() {
 #[test]
 fn test_escandir_typst() {
     let texto = "Amor é fogo que arde sem se ver";
-    let saida = escandir(texto, "typst", false, false, true, true);
+    let saida = renderizar_texto(texto, "typst", false, false, true, true);
     assert!(saida.contains("#grid") || saida.contains("#block"));
 }
 
 #[test]
 fn test_escandir_visual() {
     let texto = "Minha terra tem palmeiras";
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb =
-        serde_json::from_str(&saida).expect("Modo visual deve retornar JSON de AnaliseWeb");
+    let web = analisar_texto(texto, false, false, true, true);
     assert_eq!(web.versos.len(), 1);
     assert_eq!(web.versos[0].total_metricas, 7);
-    assert_eq!(web.versos[0].icone, "#ico-metro-redondilha-maior");
+    let metro = web.versos[0].metro.as_ref().expect("metro do contrato");
+    assert_eq!(glifo_metro(&metro.codigo), "#ico-metro-redondilha-maior");
     assert!(
-        web.versos[0].classificacao.contains("Heptassílabo")
-            || web.versos[0].classificacao.contains("Redondilha")
+        metro.codigo == "heptassilabo" || metro.codigo == "redondilha_maior",
+        "código de metro inesperado: {}",
+        metro.codigo
     );
 }
 
 #[test]
 fn test_forcar_hiato_na_interface() {
     // Normal: elide
-    let saida1 = escandir("que arde", "visual", false, false, true, true);
-    let web1: AnaliseWeb = serde_json::from_str(&saida1).unwrap();
+    let web1 = analisar_texto("que arde", false, false, true, true);
     assert_eq!(web1.versos[0].total_metricas, 1);
 
     // Com barra: não elide
-    let saida2 = escandir("que / arde", "visual", false, false, true, true);
-    let web2: AnaliseWeb = serde_json::from_str(&saida2).unwrap();
+    let web2 = analisar_texto("que / arde", false, false, true, true);
     assert_eq!(web2.versos[0].total_metricas, 2);
 }
 
@@ -177,8 +367,7 @@ fn test_forma_poetica_e_estrofes_no_wasm() {
     let camoes = &exemplos[0];
 
     // Com elidir_pontuacao = true (padrão clássico contínuo)
-    let saida = escandir(&camoes.texto, "visual", true, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("Deve desserializar AnaliseWeb");
+    let web = analisar_texto(&camoes.texto, true, false, true, true);
     assert_eq!(web.versos.len(), 14);
     assert_eq!(web.estrofes.len(), 4);
 
@@ -194,11 +383,11 @@ fn test_forma_poetica_e_estrofes_no_wasm() {
         );
     }
 
-    let forma = web.forma_poetica.expect("Deve detectar forma poética");
+    let forma = web.forma.expect("Deve detectar forma poética");
     assert_eq!(forma.nome, "Soneto Italiano (Petrarquiano)");
     assert_eq!(forma.confianca_percentual, 100);
 
-    let rima = web.avaliacao_rima.expect("Deve avaliar rima");
+    let rima = web.rimas.avaliacao.expect("Deve avaliar rima");
     assert_eq!(rima.pureza_acustica, "Consoante (Perfeita)");
     assert_eq!(rima.percentual_rimado, 100);
 }
@@ -212,18 +401,17 @@ fn test_decima_espinela_no_wasm() {
         .find(|e| e.id == "espinela")
         .expect("Deve encontrar espinela");
 
-    let saida = escandir(&espinela.texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("Deve desserializar AnaliseWeb");
+    let web = analisar_texto(&espinela.texto, false, false, true, true);
     assert_eq!(web.versos.len(), 10);
 
-    let forma = web.forma_poetica.expect("Deve detectar Décima Espinela");
+    let forma = web.forma.expect("Deve detectar Décima Espinela");
     assert_eq!(forma.nome, "Décima Espinela");
     assert!(forma.confianca_percentual >= 90);
 }
 
 #[test]
 fn test_escandir_vazio() {
-    let saida = escandir("", "painel", false, false, true, true);
+    let saida = renderizar_texto("", "painel", false, false, true, true);
     assert!(saida.is_empty());
 }
 
@@ -237,8 +425,7 @@ fn test_soneto_da_florbela_nos_exemplos() {
         .expect("Deve conter o soneto Eu... nos exemplos");
 
     assert_eq!(florbela.autor, "Florbela Espanca");
-    let saida = escandir(&florbela.texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("Deve desserializar AnaliseWeb");
+    let web = analisar_texto(&florbela.texto, false, false, true, true);
     assert_eq!(web.versos.len(), 14);
     assert_eq!(web.estrofes.len(), 4);
 
@@ -247,19 +434,25 @@ fn test_soneto_da_florbela_nos_exemplos() {
     let decassilabos = web
         .versos
         .iter()
-        .filter(|v| v.total_metricas == 10 && v.classificacao.contains("Decassílabo"))
+        .filter(|v| {
+            v.total_metricas == 10
+                && v.metro
+                    .as_ref()
+                    .is_some_and(|m| m.codigo.starts_with("decassilabo"))
+        })
         .count();
     assert!(
         decassilabos >= 11,
         "Soneto da Florbela deve ser predominantemente decassilábico (obtido {decassilabos}/14)"
     );
 
-    let forma = web.forma_poetica.expect("Deve detectar Soneto");
+    let forma = web.forma.expect("Deve detectar Soneto");
     assert!(forma.nome.contains("Soneto"));
     assert!(forma.confianca_percentual >= 80);
 
     let rima = web
-        .avaliacao_rima
+        .rimas
+        .avaliacao
         .expect("Deve avaliar rima do soneto da Florbela");
     assert!(rima.percentual_rimado >= 70);
 }
@@ -268,16 +461,14 @@ fn test_soneto_da_florbela_nos_exemplos() {
 fn test_escansao_sem_diretivas_respeita_flag_rima() {
     let texto = "Minha terra tem palmeiras,\nOnde canta o Sabiá;\nAs aves que aqui gorjeiam,\nNão gorjeiam como lá.";
     // Flag de rima = true
-    let saida_com_rima = escandir(texto, "visual", false, false, true, true);
-    let web_com: AnaliseWeb = serde_json::from_str(&saida_com_rima).unwrap();
+    let web_com = analisar_texto(texto, false, false, true, true);
     assert!(
         web_com.esquema_rima.is_some(),
         "Deve gerar esquema de rimas quando flag é true"
     );
 
     // Flag de rima = false
-    let saida_sem_rima = escandir(texto, "visual", false, false, true, false);
-    let web_sem: AnaliseWeb = serde_json::from_str(&saida_sem_rima).unwrap();
+    let web_sem = analisar_texto(texto, false, false, true, false);
     assert!(
         web_sem.esquema_rima.is_none(),
         "Não deve gerar esquema de rimas quando flag é false"
@@ -307,9 +498,8 @@ E guarda o meu destino numa cruz.\n\
 Assim eu sigo preso ao coração,\n\
 Cantando a minha dor nesta canção.";
 
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("JSON visual");
-    let forma = web.forma_poetica.expect("Deve detectar forma");
+    let web = analisar_texto(texto, false, false, true, true);
+    let forma = web.forma.expect("Deve detectar forma");
 
     assert_eq!(forma.nome, "Soneto Inglês (Shakespeariano)");
     assert_eq!(
@@ -343,9 +533,8 @@ E guarda o meu destino numa cruz.\n\
 Assim eu sigo preso ao coração,\n\
 Cantando a minha dor em vão lamento.";
 
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("JSON visual");
-    let forma = web.forma_poetica.expect("Deve detectar forma");
+    let web = analisar_texto(texto, false, false, true, true);
+    let forma = web.forma.expect("Deve detectar forma");
 
     assert_eq!(forma.nome, "Soneto Inglês (Shakespeariano)");
     assert!(
@@ -382,9 +571,8 @@ Fica no peito a saudade,\n\
 Toda a dor que a alma aferra,\n\
 Chora na calma cidade.";
 
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("JSON visual");
-    let forma = web.forma_poetica.expect("Deve detectar Sonetilha");
+    let web = analisar_texto(texto, false, false, true, true);
+    let forma = web.forma.expect("Deve detectar Sonetilha");
 
     assert_eq!(forma.nome, "Sonetilha (Sonetino)");
     assert_eq!(forma.confianca_percentual, 100);
@@ -401,9 +589,8 @@ Tem beleza e perfeição,\n\
 Tem nobreza no sertão,\n\
 E o verso é bem respeitado.";
 
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&saida).expect("JSON visual");
-    let forma = web.forma_poetica.expect("Deve detectar Septilha");
+    let web = analisar_texto(texto, false, false, true, true);
+    let forma = web.forma.expect("Deve detectar Septilha");
 
     assert_eq!(forma.nome, "Septilha de Cordel");
     assert_eq!(forma.confianca_percentual, 100);
@@ -549,12 +736,13 @@ fn test_site_gabarito_e_mutacoes_wasm() {
             let castilho = mutacao.flags.contagem_castilho.unwrap_or(true);
             let elidir_pont = mutacao.flags.elidir_pontuacao.unwrap_or(false);
 
-            let saida = escandir(&texto, "visual", false, elidir_pont, castilho, true);
-            let web: AnaliseWeb = serde_json::from_str(&saida).expect("JSON visual");
+            // Flag do gabarito é elidir_pontuacao (antes caía, por engano
+            // de ordem posicional, no parâmetro de diérese do escandir).
+            let web = analisar_texto(&texto, elidir_pont, false, castilho, true);
 
             let res = &mutacao.expectativa;
             if res.nota_max == Some(0) {
-                if let Some(ref f) = web.forma_poetica {
+                if let Some(ref f) = web.forma {
                     assert_eq!(
                         f.confianca_percentual, 0,
                         "Mutação {} em {}: nota esperada 0%, obteve {}% para '{}'",
@@ -562,7 +750,7 @@ fn test_site_gabarito_e_mutacoes_wasm() {
                     );
                 }
             } else {
-                let diag = web.forma_poetica.as_ref().unwrap_or_else(|| {
+                let diag = web.forma.as_ref().unwrap_or_else(|| {
                     panic!(
                         "Mutação {} em {}: esperava diagnóstico de '{:?}', mas retornou None",
                         mutacao.id, poema.id, res.forma_esperada
@@ -621,18 +809,12 @@ fn test_site_gabarito_e_mutacoes_wasm() {
 }
 
 #[test]
-fn test_analise_web_rimas_morfologicas_e_cliches() {
+fn test_contrato_rimas_morfologicas_e_cliches() {
     let texto = "O meu primeiro e desolado amor,\nNa solidão profunda desta dor,\nLateja aflito o pobre coração,\nAlimentando a doce ilusão.";
-    let saida = escandir(texto, "visual", false, false, true, true);
-    let web: AnaliseWeb =
-        serde_json::from_str(&saida).expect("Modo visual deve retornar JSON de AnaliseWeb");
+    let web = analisar_texto(texto, false, false, true, true);
 
-    let rimas_morf = web
-        .rimas_morfologicas
-        .expect("AnaliseWeb deve conter rimas_morfologicas");
-    assert!(!rimas_morf.is_empty(), "Deve conter ao menos uma estrofe");
-
-    let pares = &rimas_morf[0].pares;
+    let pares = &web.rimas.pares;
+    assert!(!pares.is_empty(), "Contrato deve conter pares de rima");
     assert_eq!(pares.len(), 2, "Quarteto AABB deve conter 2 pares de rima");
 
     // Par 1: amor x dor
@@ -797,9 +979,7 @@ fn test_markdown_title_author_spec() {
 #[test]
 fn test_escansao_ignora_cabecalhos_markdown() {
     let poema_com_metadados = "# Amor é Fogo\n## Luís de Camões\n\nAmor é um fogo que arde sem se ver,\nÉ ferida que dói, e não se sente;";
-    let json_str = escandir(poema_com_metadados, "visual", true, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&json_str)
-        .expect("Escansão de poema com título e autor Markdown deve gerar JSON válido");
+    let web = analisar_texto(poema_com_metadados, true, false, true, true);
 
     // Não deve conter versos para o título nem para o autor
     assert_eq!(
@@ -817,25 +997,25 @@ fn test_escansao_ignora_cabecalhos_markdown() {
         "Deve computar exatamente 1 estrofe real, sem estrofe espúria no índice 0"
     );
 
-    // Texto com apenas títulos não deve criar versos artificiais nem entrar em pânico
-    let apenas_titulos = escandir(
-        "# Apenas Titulo\n## Apenas Autor\n\n",
-        "visual",
-        true,
-        false,
-        true,
-        true,
-    );
-    assert!(
-        apenas_titulos.is_empty(),
-        "Texto composto somente de metadados Markdown deve resultar em retorno vazio"
+    // Texto com apenas títulos: erro estruturado do contrato, sem
+    // versos artificiais nem pânico.
+    let apenas_titulos: serde_json::Value =
+        serde_json::from_str(&analisar_contrato(&entrada_json(
+            "# Apenas Titulo\n## Apenas Autor\n\n",
+            true,
+            false,
+            true,
+            true,
+        )))
+        .expect("erro do contrato deve ser JSON válido");
+    assert_eq!(
+        apenas_titulos["erro"]["codigo"], "texto_vazio",
+        "Texto composto somente de metadados Markdown deve resultar em texto_vazio"
     );
 
     // Validação de correspondência exata para estrofe única de Ninguém viva descurado
     let espinela_com_header = "# Ninguém viva descurado\n## Gregório de Matos\n\nNinguém viva descurado,\nDo que lhe pode acontecer,\nQue o que hoje vemos viver,\nDepois de morto é pesado:\nDe um dia para outro o fado\nMudou tanto de feição,\nQue a flor de maior botão\nEm terra se viu murchada,\nPor mais que estivesse guardada\nNo centro do coração.";
-    let json_esp = escandir(espinela_com_header, "visual", false, false, true, true);
-    let web_esp: AnaliseWeb =
-        serde_json::from_str(&json_esp).expect("Deve desserializar espinela com headers Markdown");
+    let web_esp = analisar_texto(espinela_com_header, false, false, true, true);
     assert_eq!(
         web_esp.versos.len(),
         10,
@@ -846,28 +1026,20 @@ fn test_escansao_ignora_cabecalhos_markdown() {
         1,
         "Décima espinela deve ter 1 estrofe"
     );
-    let morf = web_esp
-        .rimas_morfologicas
-        .expect("Deve conter rimas morfológicas");
-    assert_eq!(morf.len(), 1);
-    assert_eq!(
-        morf[0].estrofe_indice, 0,
-        "A estrofe lírica deve estar no índice 0 para bater com o topo da estrofe visual"
-    );
     assert!(
-        !morf[0].pares.is_empty(),
-        "Estrofe 0 deve conter pares de rima avaliados"
+        !web_esp.rimas.pares.is_empty() && web_esp.rimas.pares.iter().all(|p| p.estrofe == 0),
+        "Pares de rima devem estar na estrofe 0 para bater com o topo da estrofe visual"
     );
 
     // Validação de contrato no frontend: app.js não deve alimentar escansão com getFullText()
     let js = std::fs::read_to_string("site/app.js").expect("site/app.js deve existir");
     assert!(
-        !js.contains("escandir(fullText"),
-        "app.js jamais deve passar fullText (com headers Markdown) para a escansao do motor"
+        !js.contains("analisar_contrato(getFullText") && !js.contains("escandir("),
+        "app.js jamais deve passar fullText (com headers Markdown) para o contrato"
     );
     assert!(
-        js.contains("poemText = verses.join('\\n')") && js.contains("escandir(poemText,"),
-        "app.js deve passar poemText (derivado de verses.join('\\n')) para escandir"
+        js.contains("poemText = verses.join('\\n')") && js.contains("analisar_contrato("),
+        "app.js deve passar poemText (derivado de verses.join('\\n')) para analisar_contrato"
     );
 }
 
@@ -1132,23 +1304,21 @@ fn test_prosa_didatica_e_remocao_auditoria_tecnica_box_rimas() {
         "app.js deve conter a classe '.audit-prose-text' para prosa explicativa no drawer"
     );
 
-    // 2. O backend WASM deve enriquecer ParRimaWeb com classes_morfologicas e explicacao_prosa
+    // 2. O contrato deve trazer classes_morfologicas e explicacao_prosa
+    // (fonte única da prosa didática de rimas: o motor).
     let poema = "Amor é um fogo que arde sem se ver,\nÉ ferida que dói, e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.";
-    let json_str = escandir(poema, "visual", true, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&json_str).expect("JSON visual deve ser válido");
-    let rimas = web
-        .rimas_morfologicas
-        .expect("Poema rimado deve conter rimas_morfologicas");
-    assert!(!rimas.is_empty(), "Deve conter ao menos 1 estrofe de rimas");
-    let par = &rimas[0].pares[0];
+    let web = analisar_texto(poema, true, false, true, true);
+    let rimas = &web.rimas.pares;
+    assert!(!rimas.is_empty(), "Deve conter ao menos 1 par de rimas");
+    let par = &rimas[0];
 
     assert!(
         !par.explicacao_prosa.is_empty(),
-        "ParRimaWeb deve conter 'explicacao_prosa' preenchida com explicação pedagógica"
+        "Contrato deve conter 'explicacao_prosa' preenchida com explicação pedagógica"
     );
     assert!(
         !par.classes_morfologicas.0.is_empty() && !par.classes_morfologicas.1.is_empty(),
-        "ParRimaWeb deve conter 'classes_morfologicas' para ambos os termos"
+        "Contrato deve conter 'classes_morfologicas' para ambos os termos"
     );
 
     // 3. Fortificação anti-mutante: função modular e estilos dedicados
@@ -1164,7 +1334,7 @@ fn test_prosa_didatica_e_remocao_auditoria_tecnica_box_rimas() {
 
     // 4. Verificação de conteúdo em prosa gerado pelo motor
     assert!(
-        rimas[0].pares.iter().any(|p| p
+        rimas.iter().any(|p| p
             .explicacao_prosa
             .contains("classes gramaticais diferentes")
             || p.explicacao_prosa.contains("mesma classe gramatical")),
@@ -1289,48 +1459,42 @@ fn test_guia_canonico_avaliacao_rimas_spec() {
 fn test_resolucao_conservadora_lookback_e_convergencia_nominal() {
     // 1. Lookback estendido com determinantes mediatos (T-2 / T-3)
     let poema_determinado = "O meu doce canto\nUm tão suave pranto";
-    let json_canto = escandir(poema_determinado, "visual", true, false, true, true);
-    let web_canto: AnaliseWeb =
-        serde_json::from_str(&json_canto).expect("JSON visual deve ser válido");
-    let rimas_canto = web_canto.rimas_morfologicas.expect("Deve haver rimas");
-    let par_canto = &rimas_canto[0].pares[0];
+    let web_canto = analisar_texto(poema_determinado, true, false, true, true);
+    let rimas_canto = &web_canto.rimas.pares;
+    let par_canto = &rimas_canto[0];
     assert!(
-        par_canto.qualidade == "Pobre" || par_canto.qualidade == "ProvavelPobre",
+        par_canto.qualidade.codigo == "pobre" || par_canto.qualidade.codigo == "provavel_pobre",
         "Pares com determinantes mediatos (canto x pranto) devem resolver para Pobre/ProvavelPobre, obtido: {}",
-        par_canto.qualidade
+        par_canto.qualidade.codigo
     );
-    assert_ne!(par_canto.qualidade, "Indeterminada");
+    assert_ne!(par_canto.qualidade.codigo, "indeterminada");
 
     // 2. Lookback de preposição com clítico intercalado ("sem se ver" x "sem doer")
     let poema_camones = "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.";
-    let json_camones = escandir(poema_camones, "visual", true, false, true, true);
-    let web_camones: AnaliseWeb =
-        serde_json::from_str(&json_camones).expect("JSON visual deve ser válido");
-    let rimas_camones = web_camones.rimas_morfologicas.expect("Deve haver rimas");
-    let par_ver = rimas_camones[0]
-        .pares
+    let web_camones = analisar_texto(poema_camones, true, false, true, true);
+    let rimas_camones = &web_camones.rimas.pares;
+    let par_ver = rimas_camones
         .iter()
         .find(|p| p.versos == (1, 4))
         .expect("Deve achar par ver x doer");
     assert!(
-        par_ver.qualidade == "Pobre" || par_ver.qualidade == "ProvavelPobre",
+        par_ver.qualidade.codigo == "pobre" || par_ver.qualidade.codigo == "provavel_pobre",
         "'sem se ver' x 'sem doer' deve resolver verbos em Pobre/ProvavelPobre, obtido: {}",
-        par_ver.qualidade
+        par_ver.qualidade.codigo
     );
-    assert_ne!(par_ver.qualidade, "Indeterminada");
+    assert_ne!(par_ver.qualidade.codigo, "indeterminada");
 
     // 3. Convergência nominal para pares na zona cinzenta substantivo/adjetivo
     let poema_nominal = "O homem jazia morto\nPor um atalho torto";
-    let json_nom = escandir(poema_nominal, "visual", true, false, true, true);
-    let web_nom: AnaliseWeb = serde_json::from_str(&json_nom).expect("JSON visual deve ser válido");
-    let rimas_nom = web_nom.rimas_morfologicas.expect("Deve haver rimas");
-    let par_nom = &rimas_nom[0].pares[0];
+    let web_nom = analisar_texto(poema_nominal, true, false, true, true);
+    let rimas_nom = &web_nom.rimas.pares;
+    let par_nom = &rimas_nom[0];
     assert!(
-        par_nom.qualidade == "ProvavelPobre" || par_nom.qualidade == "Pobre",
+        par_nom.qualidade.codigo == "provavel_pobre" || par_nom.qualidade.codigo == "pobre",
         "Zona cinzenta substantivo/adjetivo (morto x torto) deve convergir para ProvavelPobre/Pobre, obtido: {}",
-        par_nom.qualidade
+        par_nom.qualidade.codigo
     );
-    assert_ne!(par_nom.qualidade, "Indeterminada");
+    assert_ne!(par_nom.qualidade.codigo, "indeterminada");
     assert!(
         par_nom.explicacao_prosa.contains("convergência")
             || par_nom.explicacao_prosa.contains("esfera")
@@ -1340,25 +1504,22 @@ fn test_resolucao_conservadora_lookback_e_convergencia_nominal() {
 
     // 4. Modificação adjetival por intensificador (R-ADV-MOD)
     let poema_adv = "Sentia o peito tão frio\nOlhava o vaso tão vazio";
-    let json_adv = escandir(poema_adv, "visual", true, false, true, true);
-    let web_adv: AnaliseWeb = serde_json::from_str(&json_adv).expect("JSON visual deve ser válido");
-    let rimas_adv = web_adv.rimas_morfologicas.expect("Deve haver rimas");
-    let par_adv = &rimas_adv[0].pares[0];
+    let web_adv = analisar_texto(poema_adv, true, false, true, true);
+    let rimas_adv = &web_adv.rimas.pares;
+    let par_adv = &rimas_adv[0];
     assert!(
-        par_adv.qualidade == "Pobre" || par_adv.qualidade == "ProvavelPobre",
+        par_adv.qualidade.codigo == "pobre" || par_adv.qualidade.codigo == "provavel_pobre",
         "Pares modificados por tão (frio x vazio) devem resolver para adjetivos (Pobre/ProvavelPobre), obtido: {}",
-        par_adv.qualidade
+        par_adv.qualidade.codigo
     );
 
     // 5. Salvaguarda Epistêmica: Vocábulo não catalogado ou sem âncora sintática permanece Indeterminada
     let poema_desconhecido = "Ele viu um xiloforbo\nCom olhar de zilorbo";
-    let json_desc = escandir(poema_desconhecido, "visual", true, false, true, true);
-    let web_desc: AnaliseWeb =
-        serde_json::from_str(&json_desc).expect("JSON visual deve ser válido");
-    let rimas_desc = web_desc.rimas_morfologicas.expect("Deve haver rimas");
-    let par_desc = &rimas_desc[0].pares[0];
+    let web_desc = analisar_texto(poema_desconhecido, true, false, true, true);
+    let rimas_desc = &web_desc.rimas.pares;
+    let par_desc = &rimas_desc[0];
     assert_eq!(
-        par_desc.qualidade, "Indeterminada",
+        par_desc.qualidade.codigo, "indeterminada",
         "Vocábulo desconhecido sem derivação deve reter Indeterminada por postura conservadora"
     );
 }
@@ -1367,8 +1528,7 @@ fn test_resolucao_conservadora_lookback_e_convergencia_nominal() {
 fn test_deteccao_cesuras_decassilabos_e_alexandrinos_spec() {
     // 1. Verso de Camões: decassílabo com cesura lírica em 'fogo' (índice 5), sem cortar 'arde'
     let poema = "Amor é fogo que arde sem se ver";
-    let json = escandir(poema, "visual", true, false, true, true);
-    let web: AnaliseWeb = serde_json::from_str(&json).expect("JSON visual deve ser válido");
+    let web = analisar_texto(poema, true, false, true, true);
     let verso = &web.versos[0];
     assert!(
         verso.cesuras.contains(&5),
@@ -1382,8 +1542,7 @@ fn test_deteccao_cesuras_decassilabos_e_alexandrinos_spec() {
 
     // 2. Verso com cesura heroica clara na 6ª sílaba
     let poema_heroico = "Depois de tanta dor, o vencedor";
-    let json_h = escandir(poema_heroico, "visual", true, false, true, true);
-    let web_h: AnaliseWeb = serde_json::from_str(&json_h).expect("JSON visual deve ser válido");
+    let web_h = analisar_texto(poema_heroico, true, false, true, true);
     let verso_h = &web_h.versos[0];
     assert!(
         verso_h.cesuras.contains(&6),
@@ -1393,8 +1552,7 @@ fn test_deteccao_cesuras_decassilabos_e_alexandrinos_spec() {
 
     // 3. Versos curtos (redondilhas) não possuem cesura
     let poema_redondilha = "Minha terra tem palmeiras";
-    let json_r = escandir(poema_redondilha, "visual", true, false, true, true);
-    let web_r: AnaliseWeb = serde_json::from_str(&json_r).expect("JSON visual deve ser válido");
+    let web_r = analisar_texto(poema_redondilha, true, false, true, true);
     let verso_r = &web_r.versos[0];
     assert!(
         verso_r.cesuras.is_empty(),
@@ -1455,28 +1613,30 @@ fn test_formas_populares_brasileiras_e_catalogo_spec() {
     );
 
     // 2. Reconhecimento formal de Galope à Beira-Mar
-    let json_galope = escandir(&galope.texto, "visual", true, false, true, true);
-    let web_galope: AnaliseWeb =
-        serde_json::from_str(&json_galope).expect("JSON visual deve ser válido");
+    let web_galope = analisar_texto(&galope.texto, true, false, true, true);
     let forma_galope = web_galope
-        .forma_poetica
+        .forma
         .expect("Galope à Beira-Mar deve ser reconhecido");
+    assert_eq!(
+        forma_galope.codigo, "galope_beira_mar",
+        "Diagnóstico de forma deve identificar 'Galope à Beira-Mar' pelo código, obtido: {} ({})",
+        forma_galope.codigo, forma_galope.nome
+    );
     assert!(
-        forma_galope.nome.contains("Galope"),
-        "Diagnóstico de forma deve identificar 'Galope à Beira-Mar', obtido: {}",
-        forma_galope.nome
+        forma_galope.confianca_percentual < 95,
+        "Confiança do galope deve ser derivada dos critérios verificados, não o 95 fixo antigo (obtido {})",
+        forma_galope.confianca_percentual
     );
 
     // 3. Reconhecimento formal da décima de cordel
-    let json_decima = escandir(&decima.texto, "visual", true, false, true, true);
-    let web_decima: AnaliseWeb =
-        serde_json::from_str(&json_decima).expect("JSON visual deve ser válido");
+    let web_decima = analisar_texto(&decima.texto, true, false, true, true);
     let forma_pajada = web_decima
-        .forma_poetica
+        .forma
         .expect("Décima de cordel deve ser reconhecida");
     assert!(
-        forma_pajada.nome.contains("Décima"),
-        "Diagnóstico deve identificar Pajada Gaúcha ou Décima, obtido: {}",
+        forma_pajada.codigo == "decima_espinela" || forma_pajada.codigo == "pajada_gaucha",
+        "Diagnóstico deve identificar Pajada Gaúcha ou Décima pelo código, obtido: {} ({})",
+        forma_pajada.codigo,
         forma_pajada.nome
     );
 
@@ -1507,22 +1667,18 @@ Como pássaro famoso\n";
 
     // 2 estrofes -> Sextilhas Encadeadas
     let texto_2_estrofes = format!("{}\n{}", sextilha_padrao, sextilha_padrao);
-    let json_2 = escandir(&texto_2_estrofes, "visual", true, false, true, true);
-    let web_2: AnaliseWeb = serde_json::from_str(&json_2).expect("JSON visual deve ser válido");
-    let forma_2 = web_2
-        .forma_poetica
-        .expect("Cordel encadeado deve ser detectado");
-    assert_eq!(forma_2.nome, "Folheto de Cordel (Sextilhas Encadeadas)");
+    let web_2 = analisar_texto(&texto_2_estrofes, true, false, true, true);
+    let forma_2 = web_2.forma.expect("Cordel encadeado deve ser detectado");
+    assert_eq!(forma_2.codigo, "folheto_cordel");
 
     // 32 estrofes -> Folheto canônico in-octavo
     let estrofes_32: Vec<String> = (0..32).map(|_| sextilha_padrao.to_string()).collect();
     let texto_32 = estrofes_32.join("\n");
-    let json_32 = escandir(&texto_32, "visual", true, false, true, true);
-    let web_32: AnaliseWeb = serde_json::from_str(&json_32).expect("JSON visual deve ser válido");
+    let web_32 = analisar_texto(&texto_32, true, false, true, true);
     let forma_32 = web_32
-        .forma_poetica
+        .forma
         .expect("Folheto canônico de 32 estrofes deve ser detectado");
-    assert_eq!(forma_32.nome, "Folheto de Cordel (32 Estrofes Canônicas)");
+    assert_eq!(forma_32.codigo, "folheto_cordel_32");
     assert!(forma_32
         .observacoes
         .iter()
@@ -2052,12 +2208,12 @@ Buscando a paz e a ternura.";
         true,
     );
     assert!(
-        !svg_indet.contains("Rima Provável")
-            && !svg_indet.contains("ProvavelRica")
-            && !svg_indet.contains("ProvavelPobre"),
-        "Card nao deve conter o rotulo antigo Rima Provavel"
+        !svg_indet.contains("ProvavelRica") && !svg_indet.contains("ProvavelPobre"),
+        "Card nao deve conter códigos crus do contrato"
     );
-    if svg_indet.contains("Indeterminada") {
+    // Grau epistêmico exibido na legenda (#54): provável/indeterminada
+    // não são mais unificados sob um rótulo só.
+    if svg_indet.contains("Rima Indeterminada") {
         assert!(
             svg_indet.contains("Rima Indeterminada (pelo motor automático)"),
             "Legenda de rima indeterminada deve estampar a explicacao do motor automatico"
@@ -2065,6 +2221,12 @@ Buscando a paz e a ternura.";
         assert!(
             svg_indet.contains("href=\"#ico-rima-indeterminada\""),
             "Badge ou legenda indeterminada deve usar o glifo #ico-rima-indeterminada"
+        );
+    }
+    if svg_indet.contains("grau provável") {
+        assert!(
+            svg_indet.contains("href=\"#ico-rima-indeterminada\""),
+            "Badge ou legenda provável deve usar o glifo #ico-rima-indeterminada"
         );
     }
 
@@ -2155,27 +2317,30 @@ Buscando a paz e a ternura.";
         );
     }
 
-    // 11. Cobertura exaustiva do mapeador de glifos métricos
-    let classes_e_glifos = [
-        ("Alexandrino Clássico", "#ico-metro-alexandrino"),
-        ("Decassílabo Heroico", "#ico-metro-heroico"),
-        ("Decassílabo Sáfico", "#ico-metro-safico"),
-        ("Decassílabo Martelo", "#ico-metro-martelo"),
-        ("Decassílabo Geral", "#ico-metro-decassilabo"),
-        ("Redondilha Maior", "#ico-metro-redondilha-maior"),
-        ("Redondilha Menor", "#ico-metro-redondilha-menor"),
-        ("Dodecassílabo", "#ico-metro-dodecassilabo"),
-        ("Octossílabo", "#ico-metro-octossilabo"),
-        ("Eneassílabo", "#ico-metro-eneassilabo"),
-        ("Hendecassílabo", "#ico-metro-hendecassilabo"),
-        ("Forma Livre", "#ico-metro-livre"),
+    // 11. Cobertura exaustiva do glifo por metro.codigo do contrato
+    let codigos_e_glifos = [
+        ("alexandrino_classico", "#ico-metro-alexandrino"),
+        ("decassilabo_heroico", "#ico-metro-heroico"),
+        ("decassilabo_safico", "#ico-metro-safico"),
+        ("decassilabo_martelo", "#ico-metro-martelo"),
+        ("decassilabo", "#ico-metro-decassilabo"),
+        ("redondilha_maior", "#ico-metro-redondilha-maior"),
+        ("heptassilabo", "#ico-metro-redondilha-maior"),
+        ("redondilha_menor", "#ico-metro-redondilha-menor"),
+        ("pentassilabo", "#ico-metro-redondilha-menor"),
+        ("dodecassilabo", "#ico-metro-dodecassilabo"),
+        ("octossilabo", "#ico-metro-octossilabo"),
+        ("eneassilabo", "#ico-metro-eneassilabo"),
+        ("hendecassilabo", "#ico-metro-hendecassilabo"),
+        ("forma_livre", "#ico-metro-livre"),
+        ("codigo_futuro_desconhecido", "#ico-metro-livre"),
     ];
-    for (class_nome, id_esperado) in &classes_e_glifos {
+    for (codigo, id_esperado) in &codigos_e_glifos {
         assert_eq!(
-            mapear_id_glifo_metro(class_nome),
+            glifo_metro(codigo),
             *id_esperado,
-            "Classificação '{}' deve mapear para o glifo '{}'",
-            class_nome,
+            "Código '{}' deve mapear para o glifo '{}'",
+            codigo,
             id_esperado
         );
     }
@@ -2183,15 +2348,13 @@ Buscando a paz e a ternura.";
 
 #[test]
 fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
-    let json_str = lirica::escandir(
+    let analise = analisar_texto(
         "O horizonte da serra a alvorecer",
-        "visual",
         false,
         false,
         false,
         false,
     );
-    let analise: AnaliseWeb = serde_json::from_str(&json_str).expect("JSON deve ser válido");
     assert_eq!(analise.versos.len(), 1);
     let v = &analise.versos[0];
     assert_eq!(
@@ -2199,7 +2362,7 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
         "Verso 'O horizonte da serra a alvorecer' deve ter 10 sílabas, teve {}",
         v.total_metricas
     );
-    assert_eq!(v.classificacao, "Decassílabo Martelo");
+    assert_eq!(v.metro.as_ref().unwrap().codigo, "decassilabo_martelo");
     assert_eq!(v.tonicas, vec![3, 6, 10]);
     assert!(
         v.silabas.iter().any(|s| s.texto == "ra_a_al"),
@@ -2235,5 +2398,184 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
     assert!(
         typst_doc.contains("Decassílabo"),
         "Documento Typst deve registrar classificação de Decassílabo"
+    );
+}
+
+#[test]
+fn test_contrato_golden_fixtures_compartilhadas() {
+    // Fixtures douradas copiadas do joaju-lirica
+    // (tests/fixtures/contract/): teste de contrato dos dois lados.
+    // engine_version é normalizada, como lá.
+    let camoes = "Amor é fogo que arde sem se ver,\n\
+É ferida que dói e não se sente;\n\
+É um contentamento descontente,\n\
+É dor que desatina sem doer.\n\
+\n\
+É um não querer mais que bem querer;\n\
+É um andar solitário entre a gente;\n\
+É nunca contentar-se de contente;\n\
+É um cuidar que ganha em se perder.\n\
+\n\
+É querer estar preso por vontade;\n\
+É servir a quem vence, o vencedor;\n\
+É ter com quem nos mata, lealdade.\n\
+\n\
+Mas como causar pode seu favor\n\
+Nos corações humanos amizade,\n\
+Se tão contrário a si é o mesmo Amor?";
+    let leandro = "Na cidade de Macaé\n\
+Antigamente existia\n\
+Um duque velho invejoso\n\
+Que nada o satisfazia\n\
+Desejava possuir\n\
+Todo objeto que via.";
+
+    let casos: Vec<(&str, String)> = vec![
+        (
+            "camoes_amor_e_fogo",
+            serde_json::json!({ "texto": camoes }).to_string(),
+        ),
+        (
+            "leandro_cavalo_sextilha",
+            serde_json::json!({ "texto": leandro }).to_string(),
+        ),
+        (
+            "override_manual",
+            serde_json::json!({
+                "texto": "Amor é fogo que arde sem se ver,",
+                "titulo": "Amor é fogo que arde sem se ver",
+                "autor": "Luís de Camões",
+                "overrides": [{ "verso": 1, "tonicas": [3, 6, 10] }]
+            })
+            .to_string(),
+        ),
+    ];
+
+    for (nome, entrada) in casos {
+        let saida = analisar_contrato(&entrada);
+        let mut valor: serde_json::Value =
+            serde_json::from_str(&saida).expect("resposta do contrato deve ser JSON");
+        assert!(
+            schema_compativel(valor["schema_version"].as_str().unwrap_or("")),
+            "schema incompatível na fixture {nome}"
+        );
+        valor["engine_version"] = serde_json::Value::String("<engine_version>".to_string());
+        let obtido = serde_json::to_string_pretty(&valor).unwrap() + "\n";
+        let esperado = std::fs::read_to_string(format!("tests/fixtures/contract/{nome}.json"))
+            .unwrap_or_else(|_| panic!("golden fixture {nome} ausente no lírica"));
+        assert_eq!(
+            obtido, esperado,
+            "resposta do contrato divergiu da golden fixture compartilhada {nome}"
+        );
+    }
+}
+
+#[test]
+fn test_contrato_avisos_erros_e_grau_epistemico() {
+    // Aviso numero_ignorado chega à interface, sem descarte silencioso.
+    let web = analisar_texto("Em 1500 o mar se abriu", true, false, true, true);
+    assert_eq!(web.avisos.len(), 1);
+    assert_eq!(web.avisos[0].codigo, "numero_ignorado");
+    assert_eq!(web.avisos[0].verso, Some(1));
+    assert!(!web.avisos[0].mensagem.is_empty());
+
+    // Erros estruturados com código estável.
+    let vazio: serde_json::Value = serde_json::from_str(&analisar_contrato("  \n\n")).unwrap();
+    assert_eq!(vazio["erro"]["codigo"], "texto_vazio");
+    let invalido: serde_json::Value = serde_json::from_str(&analisar_contrato("{oops")).unwrap();
+    assert_eq!(invalido["erro"]["codigo"], "entrada_invalida");
+    let fora: serde_json::Value = serde_json::from_str(&analisar_contrato(
+        &serde_json::json!({
+            "texto": "Amor é fogo que arde sem se ver,",
+            "overrides": [{ "verso": 9, "tonicas": [6, 10] }]
+        })
+        .to_string(),
+    ))
+    .unwrap();
+    assert_eq!(fora["erro"]["codigo"], "override_fora_do_intervalo");
+
+    // Grau epistêmico acompanha cada veredito de rima.
+    let web = analisar_texto(
+        "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.",
+        true,
+        false,
+        true,
+        true,
+    );
+    assert!(!web.rimas.pares.is_empty());
+    for par in &web.rimas.pares {
+        assert!(
+            ["confirmada", "provavel", "indeterminada"].contains(&par.qualidade.grau.as_str()),
+            "grau epistêmico inesperado: {}",
+            par.qualidade.grau
+        );
+    }
+}
+
+#[test]
+fn test_interface_sem_motor_local_spec() {
+    // Ticket #54: nada de motor no lírica; UI casa por código estável.
+    let lib = std::fs::read_to_string("src/lib.rs").expect("src/lib.rs deve existir");
+    for proibido in [
+        "morphology_resolver",
+        "detectar_cesuras",
+        "avaliar_forma_poetica_expandida",
+        "mapear_id_glifo_metro",
+        "render_visual_json",
+    ] {
+        assert!(
+            !lib.contains(proibido),
+            "src/lib.rs não deve conter {proibido} (motor mora no joaju-lirica)"
+        );
+    }
+    assert!(
+        !std::path::Path::new("src/morphology_resolver.rs").exists(),
+        "src/morphology_resolver.rs deve ter sido removido"
+    );
+    assert!(
+        lib.contains("analisar_json") && lib.contains("analisar_entrada"),
+        "lib.rs deve consumir o contrato do joaju-lirica"
+    );
+
+    let js = std::fs::read_to_string("site/app.js").expect("site/app.js deve existir");
+    for proibido in [
+        "classificacao.includes",
+        "c.includes('Heroico')",
+        "c.includes('Sáfico')",
+        "c.includes('Martelo')",
+        "startsWith('Provavel')",
+        "rimas_morfologicas",
+        "forma_poetica",
+    ] {
+        assert!(
+            !js.contains(proibido),
+            "app.js não deve classificar por substring/rótulo antigo: {proibido}"
+        );
+    }
+    for esperado in [
+        "analisar_contrato(",
+        "metro.codigo",
+        "qualidade.codigo",
+        "qualidade.grau",
+        "webData.avisos",
+        "DESCRICOES_METRO",
+        "contagem_castilho",
+        "proveniencia",
+    ] {
+        assert!(
+            js.contains(esperado),
+            "app.js deve consumir o contrato: {esperado}"
+        );
+    }
+    // Modal de metro sem id cru de glifo como texto.
+    assert!(
+        !js.contains("<span class=\"meter-hero-icon\">${info.icone}</span>"),
+        "modal de metro não deve imprimir o id cru do glifo"
+    );
+
+    let drafts = std::fs::read_to_string("site/drafts.js").expect("site/drafts.js deve existir");
+    assert!(
+        drafts.contains("proveniencia") && drafts.contains("schema_version"),
+        "drafts.js deve guardar a proveniência do contrato junto do rascunho"
     );
 }

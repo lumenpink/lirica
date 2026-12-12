@@ -18,7 +18,9 @@
  *   protegido: persistir() recusa gravar até a usuária baixar os dados
  *   brutos ou descartar explicitamente.
  * - Versionamento por rascunho: texto, título, autor, configuração,
- *   versão do motor, origem e horário. Snapshot em pausa longa de
+ *   versão do motor, proveniência do contrato JSON do joaju-lirica
+ *   (schema_version, engine_version e config efetiva, ticket #54),
+ *   origem e horário. Snapshot em pausa longa de
  *   edição, antes de ação destrutiva e manual com nota. Restaurar cria
  *   versão nova, nunca sobrescreve o passado.
  * - Retenção: 50 versões automáticas (origem "autosave") por rascunho,
@@ -68,6 +70,19 @@ function hashConteudo({ titulo = '', autor = '', texto = '', configuracao = null
   );
 }
 
+/** Proveniência do contrato: só os campos conhecidos, cópia rasa. */
+export function normalizarProveniencia(p) {
+  if (!p || typeof p !== 'object') return null;
+  const schema = typeof p.schema_version === 'string' ? p.schema_version : null;
+  const engine = typeof p.engine_version === 'string' ? p.engine_version : null;
+  if (!schema && !engine) return null;
+  return {
+    schema_version: schema,
+    engine_version: engine,
+    config: p.config && typeof p.config === 'object' ? { ...p.config } : null,
+  };
+}
+
 export function criarVersao({
   id,
   titulo = '',
@@ -75,6 +90,7 @@ export function criarVersao({
   texto = '',
   configuracao = null,
   versaoMotor = 'desconhecida',
+  proveniencia = null,
   origem = 'autosave',
   nota = '',
   agora = new Date().toISOString(),
@@ -88,6 +104,7 @@ export function criarVersao({
     texto,
     configuracao: configuracao ? { ...configuracao } : null,
     versaoMotor,
+    proveniencia: normalizarProveniencia(proveniencia),
     hash: hashConteudo({ titulo, autor, texto, configuracao }),
   };
   if (nota) versao.nota = nota;
@@ -175,6 +192,7 @@ function normalizarVersao(v) {
     texto: v.texto,
     configuracao: v.configuracao && typeof v.configuracao === 'object' ? { ...v.configuracao } : null,
     versaoMotor: typeof v.versaoMotor === 'string' ? v.versaoMotor : 'desconhecida',
+    proveniencia: normalizarProveniencia(v.proveniencia),
     hash:
       typeof v.hash === 'string' && v.hash
         ? v.hash
@@ -201,6 +219,7 @@ function normalizarRascunho(r) {
     origem: typeof r.origem === 'string' ? r.origem : 'usuario',
     configuracao:
       r.configuracao && typeof r.configuracao === 'object' ? { ...r.configuracao } : null,
+    proveniencia: normalizarProveniencia(r.proveniencia),
     criadoEm: typeof r.criadoEm === 'string' ? r.criadoEm : r.atualizadoEm || new Date(0).toISOString(),
     atualizadoEm: typeof r.atualizadoEm === 'string' ? r.atualizadoEm : new Date(0).toISOString(),
     versoes,
@@ -385,7 +404,7 @@ export class LojaRascunhos {
     return this.persistir();
   }
 
-  _novoRascunho({ titulo, autor, texto, origem, configuracao }) {
+  _novoRascunho({ titulo, autor, texto, origem, configuracao, proveniencia = null }) {
     const agora = this.agora();
     return normalizarRascunho({
       id: this.gerarId('draft'),
@@ -394,6 +413,7 @@ export class LojaRascunhos {
       texto: texto || '',
       origem: origem || 'usuario',
       configuracao: configuracao || null,
+      proveniencia: normalizarProveniencia(proveniencia),
       criadoEm: agora,
       atualizadoEm: agora,
       versoes: [],
@@ -405,13 +425,13 @@ export class LojaRascunhos {
    * cria um apenas se houver texto de verdade (sem rascunho lixo).
    * Devolve { rascunho, persistido }.
    */
-  salvarAtual({ titulo = '', autor = '', texto = '', configuracao = null } = {}) {
+  salvarAtual({ titulo = '', autor = '', texto = '', configuracao = null, proveniencia = null } = {}) {
     let ativo = this.ativo();
     if (!ativo) {
       if (textoVazio(texto) && !titulo.trim()) {
         return { rascunho: null, persistido: this.persistir() };
       }
-      ativo = this._novoRascunho({ titulo, autor, texto, origem: 'usuario', configuracao });
+      ativo = this._novoRascunho({ titulo, autor, texto, origem: 'usuario', configuracao, proveniencia });
       this.rascunhos.unshift(ativo);
       this.ativoId = ativo.id;
       return { rascunho: ativo, persistido: this.persistir() };
@@ -422,6 +442,7 @@ export class LojaRascunhos {
     ativo.autor = autor;
     ativo.texto = texto;
     if (configuracao) ativo.configuracao = { ...configuracao };
+    if (proveniencia) ativo.proveniencia = normalizarProveniencia(proveniencia);
     if (ativo.origem === 'exemplo' && mudou) ativo.origem = 'usuario';
     if (mudou) ativo.atualizadoEm = this.agora();
     return { rascunho: ativo, persistido: this.persistir() };
@@ -437,7 +458,7 @@ export class LojaRascunhos {
    */
   guardarVersao(
     rascunhoId,
-    { titulo, autor, texto, configuracao = null, versaoMotor, origem = 'manual', nota = '' } = {},
+    { titulo, autor, texto, configuracao = null, versaoMotor, proveniencia = null, origem = 'manual', nota = '' } = {},
   ) {
     const rascunho = this.rascunhos.find((r) => r.id === (rascunhoId || this.ativoId));
     if (!rascunho) return { adicionada: false, persistido: false, motivo: 'sem-rascunho' };
@@ -451,6 +472,7 @@ export class LojaRascunhos {
       texto: texto ?? rascunho.texto,
       configuracao: configuracao ?? rascunho.configuracao,
       versaoMotor,
+      proveniencia: proveniencia ?? rascunho.proveniencia,
       origem,
       nota,
       agora: this.agora(),
@@ -489,9 +511,9 @@ export class LojaRascunhos {
     return { arquivado: rascunho };
   }
 
-  criarRascunho({ titulo = 'Novo Poema', autor = '', texto = '', origem = 'usuario', configuracao = null, versaoMotor, versaoOrigem = null, atual = null } = {}) {
+  criarRascunho({ titulo = 'Novo Poema', autor = '', texto = '', origem = 'usuario', configuracao = null, versaoMotor, proveniencia = null, versaoOrigem = null, atual = null } = {}) {
     if (atual) this.arquivarAtual(atual);
-    const novo = this._novoRascunho({ titulo, autor, texto, origem, configuracao });
+    const novo = this._novoRascunho({ titulo, autor, texto, origem, configuracao, proveniencia });
     this.rascunhos.unshift(novo);
     this.ativoId = novo.id;
     this.persistir();
@@ -502,6 +524,7 @@ export class LojaRascunhos {
         texto,
         configuracao,
         versaoMotor,
+        proveniencia,
         origem: versaoOrigem,
       });
     }
@@ -513,7 +536,7 @@ export class LojaRascunhos {
    * antes. Se já existe cópia intacta do mesmo exemplo, reativa ela em
    * vez de duplicar a cada clique.
    */
-  carregarExemplo(exemplo, atual, { configuracao = null, versaoMotor } = {}) {
+  carregarExemplo(exemplo, atual, { configuracao = null, versaoMotor, proveniencia = null } = {}) {
     const textoExemplo = `# ${exemplo.titulo}\n## ${exemplo.autor}\n\n${exemplo.texto}`;
     const ativo = this.ativo();
     if (
@@ -539,6 +562,7 @@ export class LojaRascunhos {
       origem: 'exemplo',
       configuracao,
       versaoMotor,
+      proveniencia,
       versaoOrigem: 'exemplo',
     });
     return { rascunho: novo, reutilizado: false };
@@ -641,7 +665,7 @@ export class LojaRascunhos {
    * origem "restauracao". Devolve a versão restaurada para a UI aplicar
    * também a configuração dela.
    */
-  restaurarVersao(rascunhoId, versaoId, { versaoMotor } = {}) {
+  restaurarVersao(rascunhoId, versaoId, { versaoMotor, proveniencia = null } = {}) {
     const rascunho = this.rascunhos.find((r) => r.id === rascunhoId);
     if (!rascunho) return null;
     const versao = rascunho.versoes.find((v) => v.id === versaoId);
@@ -652,6 +676,7 @@ export class LojaRascunhos {
       texto: rascunho.texto,
       configuracao: rascunho.configuracao,
       versaoMotor,
+      proveniencia: proveniencia ?? rascunho.proveniencia,
       origem: 'autosave',
       nota: 'Estado antes da restauração',
     });
@@ -659,6 +684,7 @@ export class LojaRascunhos {
     rascunho.autor = versao.autor;
     rascunho.texto = versao.texto;
     if (versao.configuracao) rascunho.configuracao = { ...versao.configuracao };
+    if (versao.proveniencia) rascunho.proveniencia = normalizarProveniencia(versao.proveniencia);
     if (rascunho.origem === 'exemplo') rascunho.origem = 'usuario';
     rascunho.atualizadoEm = this.agora();
     this.ativoId = rascunho.id;
@@ -669,6 +695,7 @@ export class LojaRascunhos {
       texto: versao.texto,
       configuracao: versao.configuracao,
       versaoMotor,
+      proveniencia: versao.proveniencia,
       origem: 'restauracao',
       nota: `Restaurada da versão de ${versao.criadoEm}`,
     });

@@ -2253,3 +2253,18 @@ body {
   font-size: 0.72rem;
   color: var(--text-muted);
 }
+
+/* Avisos do contrato JSON do joaju-lirica (ticket #54) */
+.avisos-contrato {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color, #d9caa7);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-muted, #666);
+}
+.audit-grau-text {
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}

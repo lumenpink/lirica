@@ -1,7 +1,10 @@
 import init, {
-  escandir,
+  analisar_contrato,
+  renderizar_saida,
+  glifo_metro,
   carregar_exemplos,
   versao,
+  versao_motor,
   gerar_card_svg,
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
@@ -18,6 +21,10 @@ let saveTimer = null;
 let snapshotTimer = null;
 let isDirty = false;
 let versaoMotorAtual = 'desconhecida';
+// Última resposta do contrato JSON do joaju-lirica (ticket #54) e sua
+// proveniência (schema/engine/config efetiva) para rascunhos/exportações.
+let ultimaAnalise = null;
+let provenienciaAtual = null;
 let historicoRascunhoId = null;
 let toastTimer = null;
 
@@ -49,7 +56,38 @@ function estadoAtualDaTela() {
     texto: getFullText(),
     configuracao: capturarConfiguracao(),
     versaoMotor: versaoMotorAtual,
+    proveniencia: provenienciaAtual,
   };
+}
+
+// Monta a entrada do contrato JSON do joaju-lirica: texto + título/autor
+// + configuração dos toggles. A resposta é renderizada como veio, com
+// classificação casada por códigos estáveis (metro.codigo,
+// forma.codigo, qualidade.codigo/grau), nunca por substring de rótulo.
+function montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }) {
+  return JSON.stringify({
+    texto: poemText,
+    titulo: inputTitulo && inputTitulo.value.trim() ? inputTitulo.value.trim() : null,
+    autor: inputAutor && inputAutor.value.trim() ? inputAutor.value.trim() : null,
+    config: {
+      elidir_pontuacao: pontuacao,
+      dierese_crescente: dierese,
+      contagem_castilho: castilho,
+      analisar_rima: rima,
+    },
+  });
+}
+
+function registrarProveniencia(webData) {
+  if (webData && webData.schema_version && webData.engine_version) {
+    ultimaAnalise = webData;
+    provenienciaAtual = {
+      schema_version: webData.schema_version,
+      engine_version: webData.engine_version,
+      config: webData.config || null,
+    };
+    versaoMotorAtual = webData.engine_version;
+  }
 }
 
 function atualizarIndicadorSalvamento(estado) {
@@ -421,7 +459,16 @@ function renderizarHistorico() {
       ? `Castilho ${versao.configuracao.castilho ? 'sim' : 'não'}, pontuação ${versao.configuracao.pontuacao ? 'sim' : 'não'}, ` +
         `diérese ${versao.configuracao.dierese ? 'sim' : 'não'}, rimas ${versao.configuracao.rima ? 'sim' : 'não'}`
       : 'configuração não registrada';
-    meta.textContent = `Motor/versão registrada: ${versao.versaoMotor} · ${config}`;
+    const prov = versao.proveniencia
+      ? ` · joaju-lirica ${versao.proveniencia.engine_version} · schema ${versao.proveniencia.schema_version}` +
+        (versao.proveniencia.config
+          ? ` · config do contrato: Castilho ${versao.proveniencia.config.contagem_castilho ? 'sim' : 'não'}, ` +
+            `pontuação ${versao.proveniencia.config.elidir_pontuacao ? 'sim' : 'não'}, ` +
+            `diérese ${versao.proveniencia.config.dierese_crescente ? 'sim' : 'não'}, ` +
+            `rimas ${versao.proveniencia.config.analisar_rima ? 'sim' : 'não'}`
+          : '')
+      : '';
+    meta.textContent = `Motor/versão registrada: ${versao.versaoMotor} · ${config}${prov}`;
     item.appendChild(meta);
 
     const diffEl = document.createElement('div');
@@ -594,11 +641,13 @@ function fecharModalExportar() {
 
 function popularEscoposEstrofes() {
   if (!selectCardEscopo) return;
-  const poemText = getFullText();
+  const poemText = verses.join('\n');
   let numEstrofes = 0;
   if (poemText.trim().length > 0) {
     try {
-      const jsonStr = escandir(poemText, 'visual', false, false, false, true);
+      const jsonStr = analisar_contrato(
+        montarEntradaContrato(poemText, { pontuacao: false, dierese: false, castilho: false, rima: true }),
+      );
       const data = JSON.parse(jsonStr);
       if (data && Array.isArray(data.estrofes)) {
         numEstrofes = data.estrofes.length;
@@ -616,7 +665,7 @@ function popularEscoposEstrofes() {
 }
 
 function renderizarCardSVGAtual() {
-  const poemText = getFullText();
+  const poemText = verses.join('\n');
   const titulo = inputTitulo ? inputTitulo.value : '';
   const autor = inputAutor ? inputAutor.value : '';
   const tema = selectCardTema ? selectCardTema.value : 'manuscrito';
@@ -732,7 +781,7 @@ async function copiarCardImagem() {
 }
 
 function baixarDocumentoTypst() {
-  const poemText = getFullText();
+  const poemText = verses.join('\n');
   const titulo = inputTitulo ? inputTitulo.value : '';
   const autor = inputAutor ? inputAutor.value : '';
   const typstDoc = typeof exportar_documento_typst === 'function'
@@ -892,64 +941,47 @@ function renderizarListaRascunhos() {
   });
 }
 
+// Prosa didática dos metros com fonte única, casada pelo código
+// estável metro.codigo do contrato (nunca por substring do rótulo).
+// A prosa de forma e de rimas vem do próprio contrato
+// (forma.descricao e rimas.pares[].explicacao_prosa).
+const DESCRICOES_METRO = {
+  monossilabo: 'Verso monossílabo: constituído de uma única sílaba poética, com forte impacto conciso e expressivo.',
+  dissilabo: 'Verso dissílabo: duas sílabas poéticas, de andamento acelerado, ágil e ritmado.',
+  trissilabo: 'Verso trissílabo: três sílabas métricas, conferindo movimento ligeiro e cantabile.',
+  tetrassilabo: 'Verso tetrassílabo: quatro sílabas, recorrente em trovas breves, cantigas e parlendas infantis.',
+  pentassilabo: 'Pentassílabo: metro de cinco sílabas poéticas, tradicional nas cantigas medievais e na poesia popular ibérica.',
+  redondilha_menor: 'Redondilha Menor (pentassílabo): metro clássico de cinco sílabas poéticas, tradicional nas cantigas medievais e na poesia popular ibérica.',
+  hexassilabo: 'Hexassílabo (ou Heróico Quebrado): metro de seis sílabas métricas, empregado como meia-estrofe ou quebra lírica.',
+  heptassilabo: 'Heptassílabo: verso de sete sílabas poéticas, de ritmo natural de fala e declamação.',
+  redondilha_maior: 'Redondilha Maior (heptassílabo): o metro mais consagrado e espontâneo da poesia em língua portuguesa, com ritmo natural de fala e declamação.',
+  octossilabo: 'Octossílabo: verso de oito sílabas poéticas, de cadência firme e narrativa, comum em romances e baladas tradicionais.',
+  eneassilabo: 'Eneassílabo: verso de nove sílabas poéticas, célebre pela cadência ondulante e ritmo ternário marcante, cultuado no romantismo e simbolismo.',
+  decassilabo: 'Decassílabo: metro clássico de dez sílabas poéticas com acentuação tônica terminando na 10ª sílaba.',
+  decassilabo_heroico: 'Decassílabo Heróico: o metro nobre por excelência da lírica e da epopeia lusófona (Os Lusíadas), com ritmo marcado na 6ª e na 10ª sílabas métricas.',
+  decassilabo_safico: 'Decassílabo Sáfico: variação clássica com ênfase nas sílabas 4, 8 e 10, conferindo tom solene, suave, melódico e grave.',
+  decassilabo_martelo: 'Decassílabo Martelo: ritmo percussivo e vigoroso com acentos na 3ª, 6ª e 10ª sílabas, consagrado na poesia do repente e no cordel.',
+  hendecassilabo: 'Hendecassílabo: verso solene de onze sílabas poéticas, intermediário entre o decassílabo e o alexandrino.',
+  dodecassilabo: 'Dodecassílabo Geral: verso de doze sílabas poéticas com respiração ampla e cadência contínua.',
+  alexandrino_classico: 'Alexandrino Clássico: dodecassílabo dividido rigorosamente em dois hemistíquios de seis sílabas (6 + 6) pela cesura medial.',
+  forma_livre: 'Forma Livre ou Verso Bárbaro: metro de extensão irregular ou superior a doze sílabas, característico do versolibrismo moderno.',
+};
+
 function obterExplicacaoMetroPoetico(vData) {
-  const n = vData.total_metricas;
-  const c = vData.classificacao || '';
-  let descricaoMetro = '';
-
-  if (n === 1) {
-    descricaoMetro = 'Verso monossílabo: constituído de uma única sílaba poética, com forte impacto conciso e expressivo.';
-  } else if (n === 2) {
-    descricaoMetro = 'Verso dissílabo: duas sílabas poéticas, de andamento acelerado, ágil e ritmado.';
-  } else if (n === 3) {
-    descricaoMetro = 'Verso trissílabo: três sílabas métricas, conferindo movimento ligeiro e cantabile.';
-  } else if (n === 4) {
-    descricaoMetro = 'Verso tetrassílabo: quatro sílabas, recorrente em trovas breves, cantigas e parlendas infantis.';
-  } else if (n === 5) {
-    descricaoMetro = 'Redondilha Menor (pentassílabo): metro clássico de cinco sílabas poéticas, tradicional nas cantigas medievais e na poesia popular ibérica.';
-  } else if (n === 6) {
-    descricaoMetro = 'Hexassílabo (ou Heróico Quebrado): metro de seis sílabas métricas, empregado como meia-estrofe ou quebra lírica.';
-  } else if (n === 7) {
-    descricaoMetro = 'Redondilha Maior (heptassílabo): o metro mais consagrado e espontâneo da poesia em língua portuguesa, com ritmo natural de fala e declamação.';
-  } else if (n === 8) {
-    descricaoMetro = 'Octassílabo: verso de oito sílabas poéticas, de cadência firme e narrativa, comum em romances e baladas tradicionais.';
-  } else if (n === 9) {
-    descricaoMetro = 'Eneassílabo: verso de nove sílabas poéticas, célebre pela cadência ondulante e ritmo ternário marcante, cultuado no romantismo e simbolismo.';
-  } else if (n === 10) {
-    if (c.includes('Heroico') || c.includes('Heróico')) {
-      descricaoMetro = 'Decassílabo Heróico: o metro nobre por excelência da lírica e da epopeia lusófona (Os Lusíadas), com ritmo marcado na 6ª e na 10ª sílabas métricas.';
-    } else if (c.includes('Sáfico')) {
-      descricaoMetro = 'Decassílabo Sáfico: variação clássica com ênfase nas sílabas 4, 8 e 10, conferindo tom solene, suave, melódico e grave.';
-    } else if (c.includes('Martelo')) {
-      descricaoMetro = 'Decassílabo Martelo: ritmo percussivo e vigoroso com acentos na 3ª, 6ª e 10ª sílabas, consagrado na poesia do repente e no cordel.';
-    } else {
-      descricaoMetro = 'Decassílabo: metro clássico de dez sílabas poéticas com acentuação tônica terminando na 10ª sílaba.';
-    }
-  } else if (n === 11) {
-    descricaoMetro = 'Hendecassílabo: verso solene de onze sílabas poéticas, intermediário entre o decassílabo e o alexandrino.';
-  } else if (n === 12) {
-    if (c.includes('Clássico') || c.includes('Classico')) {
-      descricaoMetro = 'Alexandrino Clássico: dodecassílabo dividido rigorosamente em dois hemistíquios de seis sílabas (6 + 6) pela cesura medial.';
-    } else {
-      descricaoMetro = 'Dodecassílabo Geral: verso de doze sílabas poéticas com respiração ampla e cadência contínua.';
-    }
-  } else {
-    descricaoMetro = 'Forma Livre ou Verso Bárbaro: metro de extensão irregular ou superior a doze sílabas, característico do versolibrismo moderno.';
-  }
-
-  const tonicas = Array.isArray(vData.silabas)
-    ? vData.silabas.filter(s => s.tonica && s.numero_metrico !== null).map(s => s.numero_metrico)
-    : [];
-
+  const codigo = vData.metro ? vData.metro.codigo : 'forma_livre';
+  const tonicas = Array.isArray(vData.tonicas) ? vData.tonicas : [];
   const elisoes = Array.isArray(vData.silabas)
-    ? vData.silabas.filter(s => s.elidida).length
+    ? vData.silabas.filter(s => s.fusao).length
     : 0;
 
   return {
-    nome: c || `${n} sílabas poéticas`,
-    icone: vData.icone || '#ico-metro-livre',
-    totalMetricas: n,
-    descricao: descricaoMetro,
+    nome: vData.metro ? vData.metro.rotulo : `${vData.total_metricas} sílabas poéticas`,
+    codigo,
+    // Glifo SVG derivado do código (fonte única no WASM); o emoji de
+    // metro.icone do contrato não é exibido (glifos editoriais, #43).
+    icone: glifo_metro(codigo),
+    totalMetricas: vData.total_metricas,
+    descricao: DESCRICOES_METRO[codigo] || DESCRICOES_METRO.forma_livre,
     tonicas,
     elisoes
   };
@@ -987,10 +1019,22 @@ function abrirModalMetroContextual(vData, verseIndex) {
     ? `<li><strong>Cesura Clássica (‖):</strong> Respiração medial na ${vData.cesuras.map(c => c + 'ª').join(' e ')} sílaba métrica, dividindo o verso em hemistíquios harmônicos sem corte intraverbal.</li>`
     : '';
 
+  // Castilho só é afirmado quando a config efetiva do contrato o liga.
+  const castilhoLigado = ultimaAnalise && ultimaAnalise.config
+    ? ultimaAnalise.config.contagem_castilho
+    : chkCastilho && chkCastilho.checked;
+  const contagemTexto = castilhoLigado
+    ? `<li><strong>Regra de Castilho:</strong> A contagem poética trunca na última sílaba tônica (posição ${info.totalMetricas}). As sílabas átonas finais após a tônica não entram no cômputo métrico.</li>`
+    : `<li><strong>Contagem integral:</strong> A regra de Castilho está desligada nesta análise; todas as sílabas fonéticas entram no cômputo métrico (${info.totalMetricas}).</li>`;
+
+  const overrideTexto = vData.override_aplicado
+    ? '<li><strong>Tônicas manuais:</strong> o esquema tônico deste verso foi definido manualmente (override do contrato).</li>'
+    : '';
+
   body.innerHTML = `
     <div class="contextual-meter-card">
       <div class="meter-hero">
-        <span class="meter-hero-icon">${info.icone}</span>
+        <span class="meter-hero-icon"><svg class="ico-svg-lg"><use href="${info.icone}"></use></svg></span>
         <div class="meter-hero-text">
           <h3>${info.nome}</h3>
           <span class="meter-hero-count">${info.totalMetricas} sílabas poéticas</span>
@@ -1004,9 +1048,10 @@ function abrirModalMetroContextual(vData, verseIndex) {
         <h4>Contexto da Avaliação deste Verso</h4>
         <ul class="meter-context-list">
           <li><strong>Cadência e Acentos:</strong> ${tonicasTexto}</li>
-          <li><strong>Regra de Castilho:</strong> A contagem poética trunca na última sílaba tônica (posição ${info.totalMetricas}). As sílabas átonas finais após a tônica não entram no cômputo métrico.</li>
+          ${contagemTexto}
           ${elisaoTexto}
           ${cesuraTexto}
+          ${overrideTexto}
         </ul>
       </div>
       <div class="modal-contextual-footer">
@@ -1028,16 +1073,39 @@ function abrirModalMetroContextual(vData, verseIndex) {
   if (btnFecharModalLegenda) btnFecharModalLegenda.focus();
 }
 
-function obterIcoHrefRima(qualidade) {
-  switch (qualidade) {
-    case 'Rica': return '#ico-rima-rica';
-    case 'Pobre': return '#ico-rima-pobre';
-    case 'Toante': return '#ico-rima-toante';
-    case 'Preciosa': return '#ico-rima-preciosa';
-    case 'Rara': return '#ico-rima-rara';
-    case 'ProvavelPobre':
-    case 'ProvavelRica':
-    case 'Indeterminada': return '#ico-rima-indeterminada';
+// Rótulos e glifos de rima casados pelo código estável
+// qualidade.codigo do contrato; o grau epistêmico
+// (confirmada/provavel/indeterminada) é exibido junto do veredito.
+const ROTULOS_QUALIDADE = {
+  rica: 'Rica',
+  pobre: 'Pobre',
+  preciosa: 'Preciosa',
+  rara: 'Rara',
+  provavel_rica: 'Provável Rica',
+  provavel_pobre: 'Provável Pobre',
+  indeterminada: 'Indeterminada',
+};
+
+const ROTULOS_GRAU = {
+  confirmada: 'confirmada',
+  provavel: 'provável',
+  indeterminada: 'indeterminada',
+};
+
+function rotuloQualidade(par) {
+  const codigo = par && par.qualidade ? par.qualidade.codigo : '';
+  return ROTULOS_QUALIDADE[codigo] || codigo || 'Rima';
+}
+
+function obterIcoHrefRima(codigo) {
+  switch (codigo) {
+    case 'rica': return '#ico-rima-rica';
+    case 'pobre': return '#ico-rima-pobre';
+    case 'preciosa': return '#ico-rima-preciosa';
+    case 'rara': return '#ico-rima-rara';
+    case 'provavel_pobre':
+    case 'provavel_rica':
+    case 'indeterminada': return '#ico-rima-indeterminada';
     default: return '#ico-rima-pobre';
   }
 }
@@ -1055,8 +1123,8 @@ function abrirModalRimaContextual(par, qualLabel, verseIndex) {
   const modalSub = modalLegenda.querySelector('.modal-subtitle');
 
   if (modalTitulo) {
-    const icoHref = obterIcoHrefRima(par.qualidade);
-    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${icoHref}"></use></svg> Rima ${qualLabel || par.qualidade} • Verso ${verseIndex + 1}`;
+    const icoHref = obterIcoHrefRima(par.qualidade.codigo);
+    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${icoHref}"></use></svg> Rima ${qualLabel || rotuloQualidade(par)} • Verso ${verseIndex + 1}`;
   }
   if (modalSub) {
     modalSub.textContent = `Avaliação morfológica e acústica do par rimante:`;
@@ -1099,23 +1167,17 @@ function vincularBadgeMetro(meterBadge, vData, lineNum) {
 
 function vincularBadgeRima(rhymeBadge, vData, lineNum, webData) {
   let matchingPair = null;
-  if (webData && Array.isArray(webData.rimas_morfologicas)) {
-    for (const est of webData.rimas_morfologicas) {
-      if (Array.isArray(est.pares)) {
-        const found = est.pares.find(p => p.versos[0] === lineNum || p.versos[1] === lineNum);
-        if (found) {
-          matchingPair = found;
-          break;
-        }
-      }
-    }
+  if (webData && webData.rimas && Array.isArray(webData.rimas.pares)) {
+    matchingPair = webData.rimas.pares.find(
+      p => p.versos[0] === lineNum || p.versos[1] === lineNum,
+    ) || null;
   }
 
   const handler = () => {
     if (matchingPair) {
       activeRhymePair = { versos: matchingPair.versos };
       highlightActiveRhymeVerses();
-      abrirModalRimaContextual(matchingPair, matchingPair.qualidade, lineNum - 1);
+      abrirModalRimaContextual(matchingPair, rotuloQualidade(matchingPair), lineNum - 1);
     } else {
       abrirModalLegenda();
     }
@@ -1413,18 +1475,17 @@ async function main() {
     return;
   }
 
-  // Versão registrada nas versões do histórico. Nota: versao() hoje
-  // devolve a versão do Lírica, não a do joaju-lirica (proveniência do
-  // motor é ticket próprio); registramos o que a API entrega.
+  // Rodapé mostra a versão do Lírica (interface); o histórico registra
+  // a versão do motor joaju-lirica (engine_version do contrato).
   try {
     const v = versao();
-    versaoMotorAtual = v;
+    versaoMotorAtual = versao_motor();
     if (lblVersao) {
       lblVersao.textContent = v.startsWith('v') ? v : `v${v}`;
     }
     if (exemploPendenteVersaoMotor && loja.ativo()) {
       for (const versaoHistorico of loja.ativo().versoes) {
-        if (versaoHistorico.versaoMotor === 'desconhecida') versaoHistorico.versaoMotor = v;
+        if (versaoHistorico.versaoMotor === 'desconhecida') versaoHistorico.versaoMotor = versaoMotorAtual;
       }
       loja.persistir();
     }
@@ -1612,9 +1673,25 @@ function updateStats(webData) {
     schemeBadge.style.display = 'none';
   }
 
-  // Top Dashboard: Poetic Form Card
-  if (webData && webData.forma_poetica) {
-    const forma = webData.forma_poetica;
+  // Avisos do contrato (ex.: numero_ignorado): o que o motor não pôde
+  // honrar aparece na tela, sem descarte silencioso.
+  const avisosEl = document.getElementById('avisos-contrato');
+  if (avisosEl) {
+    const avisos = webData && Array.isArray(webData.avisos) ? webData.avisos : [];
+    if (avisos.length > 0) {
+      avisosEl.hidden = false;
+      avisosEl.textContent = avisos
+        .map(a => `${a.verso ? `Verso ${a.verso}: ` : ''}${a.mensagem}`)
+        .join(' ');
+    } else {
+      avisosEl.hidden = true;
+      avisosEl.textContent = '';
+    }
+  }
+
+  // Top Dashboard: Poetic Form Card (forma.codigo do contrato)
+  if (webData && webData.forma) {
+    const forma = webData.forma;
     formName.textContent = forma.nome;
     formScoreBadge.textContent = `${forma.confianca_percentual}%`;
     formScoreBadge.className = 'score-badge ' + (forma.confianca_percentual >= 85 ? 'high' : forma.confianca_percentual >= 70 ? 'medium' : 'low');
@@ -1641,24 +1718,20 @@ function updateStats(webData) {
     formIcon.textContent = '❦';
   }
 
-  // Top Dashboard: Rhyme Card
-  if (webData && webData.avaliacao_rima && chkRima.checked) {
-    const ar = webData.avaliacao_rima;
+  // Top Dashboard: Rhyme Card (rimas.avaliacao do contrato)
+  if (webData && webData.rimas && webData.rimas.avaliacao && chkRima.checked) {
+    const ar = webData.rimas.avaliacao;
     rhymeSchemeTitle.textContent = ar.esquema ? `Rima: ${ar.esquema}` : 'Sem Rimas';
     rhymePurityBadge.textContent = ar.pureza_acustica;
 
     let morfResumo = '';
-    if (webData.rimas_morfologicas && webData.rimas_morfologicas.length > 0) {
+    if (Array.isArray(webData.rimas.pares) && webData.rimas.pares.length > 0) {
       let ricas = 0, pobres = 0, cliches = 0, provaveis = 0;
-      webData.rimas_morfologicas.forEach(est => {
-        if (Array.isArray(est.pares)) {
-          est.pares.forEach(p => {
-            if (p.qualidade === 'Rica') ricas++;
-            else if (p.qualidade === 'Pobre') pobres++;
-            else if (p.qualidade && p.qualidade.startsWith('Provavel')) provaveis++;
-            if (p.eh_cliche) cliches++;
-          });
-        }
+      webData.rimas.pares.forEach(p => {
+        if (p.qualidade.codigo === 'rica') ricas++;
+        else if (p.qualidade.codigo === 'pobre') pobres++;
+        else if (p.qualidade.grau === 'provavel') provaveis++;
+        if (p.eh_cliche) cliches++;
       });
       const parts = [];
       if (ricas > 0) parts.push(`${ricas} Rica${ricas > 1 ? 's' : ''}`);
@@ -1712,59 +1785,57 @@ function populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelet
   drawer.className = 'stanza-audit-drawer';
   drawer.style.display = 'none';
 
-  const morfStanza = webData && Array.isArray(webData.rimas_morfologicas)
-    ? webData.rimas_morfologicas.find(s => s.estrofe_indice === stanzaIdx)
-    : null;
+  const paresEstrofe = webData && webData.rimas && Array.isArray(webData.rimas.pares)
+    ? webData.rimas.pares.filter(p => p.estrofe === stanzaIdx)
+    : [];
 
   if (
     activeRhymePair &&
     activeRhymePair.stanzaIdx === stanzaIdx &&
-    (!morfStanza || !Array.isArray(morfStanza.pares) || !morfStanza.pares[activeRhymePair.pairIdx])
+    !paresEstrofe[activeRhymePair.pairIdx]
   ) {
     activeRhymePair = null;
   }
 
-  if (morfStanza && Array.isArray(morfStanza.pares) && morfStanza.pares.length > 0) {
+  if (paresEstrofe.length > 0) {
     const strip = document.createElement('div');
     strip.className = 'stanza-rhyme-strip';
 
-    morfStanza.pares.forEach((par, pIdx) => {
+    paresEstrofe.forEach((par, pIdx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'rhyme-pair-badge';
 
       let qualityClass = 'quality-pobre';
-      let icon = '';
-      let qualLabel = par.qualidade;
+      const icoHref = obterIcoHrefRima(par.qualidade.codigo);
+      const icon = `<svg class="ico-svg"><use href="${icoHref}"></use></svg> `;
+      let qualLabel = rotuloQualidade(par);
 
-      switch (par.qualidade) {
-        case 'Rica':
+      switch (par.qualidade.codigo) {
+        case 'rica':
           qualityClass = 'quality-rica';
-          icon = '<svg class="ico-svg"><use href="#ico-rima-rica"></use></svg> ';
           break;
-        case 'Preciosa':
+        case 'preciosa':
           qualityClass = 'quality-preciosa';
-          icon = '<svg class="ico-svg"><use href="#ico-rima-preciosa"></use></svg> ';
           break;
-        case 'Rara':
+        case 'rara':
           qualityClass = 'quality-rara';
-          icon = '<svg class="ico-svg"><use href="#ico-rima-rara"></use></svg> ';
           break;
-        case 'ProvavelPobre':
-        case 'ProvavelRica':
-        case 'Indeterminada':
+        case 'provavel_pobre':
+        case 'provavel_rica':
+        case 'indeterminada':
           qualityClass = 'quality-indeterminada';
-          icon = '<svg class="ico-svg"><use href="#ico-rima-indeterminada"></use></svg> ';
-          qualLabel = 'Indeterminada';
           break;
         default:
           qualityClass = 'quality-pobre';
-          icon = '<svg class="ico-svg"><use href="#ico-rima-pobre"></use></svg> ';
           break;
       }
 
       btn.classList.add(qualityClass);
-      btn.innerHTML = `${icon}${qualLabel}: ${par.tokens[0]} × ${par.tokens[1]}`;
+      const grauTexto = par.qualidade.grau && par.qualidade.grau !== 'confirmada'
+        ? ` (grau ${ROTULOS_GRAU[par.qualidade.grau] || par.qualidade.grau})`
+        : '';
+      btn.innerHTML = `${icon}${qualLabel}${grauTexto}: ${par.tokens[0]} × ${par.tokens[1]}`;
 
       if (par.eh_cliche) {
         const cTag = document.createElement('span');
@@ -1850,8 +1921,11 @@ function gerarConteudoAuditoriaRima(par, qualLabel) {
     ? par.classes_morfologicas[1].join(' / ').toLowerCase()
     : 'vocábulo';
 
-  const rotulo = qualLabel || par.qualidade || 'Rima';
-  const icoHref = obterIcoHrefRima(par.qualidade);
+  const rotulo = qualLabel || rotuloQualidade(par);
+  const icoHref = obterIcoHrefRima(par.qualidade.codigo);
+  const grau = par.qualidade.grau
+    ? ROTULOS_GRAU[par.qualidade.grau] || par.qualidade.grau
+    : '';
 
   return `
     <div class="audit-card-header">
@@ -1864,6 +1938,7 @@ function gerarConteudoAuditoriaRima(par, qualLabel) {
         <span class="confrontation-sep">×</span>
         <strong class="token-item">${par.tokens[1]}</strong> <span class="pos-item">(${c2})</span>
       </div>
+      ${grau ? `<p class="audit-grau-text">Grau epistêmico do veredito: <strong>${grau}</strong>${par.qualidade.detalhe ? ` — ${par.qualidade.detalhe}` : ''}</p>` : ''}
       <p class="audit-prose-text">${par.explicacao_prosa || 'Rima avaliada pelo motor morfológico.'}</p>
       ${par.eh_cliche ? `
         <div class="audit-cliche-alert">
@@ -1879,12 +1954,18 @@ function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima) {
   let parsed = [];
   if (poemText.trim().length > 0) {
     try {
-      const jsonStr = escandir(poemText, 'visual', pontuacao, dierese, castilho, rima);
-      webData = JSON.parse(jsonStr);
-      if (webData && Array.isArray(webData.versos)) {
-        parsed = webData.versos;
-      } else if (Array.isArray(webData)) {
-        parsed = webData;
+      // Uma chamada ao contrato JSON do joaju-lirica; a tela renderiza
+      // a resposta (versos/estrofes/forma/rimas/avisos) como veio.
+      const jsonStr = analisar_contrato(
+        montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+      );
+      const data = JSON.parse(jsonStr);
+      if (data && !data.erro && Array.isArray(data.versos)) {
+        webData = data;
+        parsed = data.versos;
+        registrarProveniencia(data);
+      } else if (data && data.erro) {
+        console.warn('Contrato de análise:', data.erro.codigo, data.erro.mensagem);
       }
     } catch (e) {
       console.error('Falha de escansão:', e);
@@ -1897,8 +1978,8 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
   colRight.innerHTML = '';
 
   if (vData) {
-    // Compact Rhyme badge
-    if (vData.rima) {
+    // Compact Rhyme badge (rima.letra/terminacao do contrato)
+    if (vData.rima && vData.rima.letra) {
       const rhymeBadge = document.createElement('span');
       rhymeBadge.className = 'badge-rima-compact rhyme-badge';
       rhymeBadge.setAttribute('role', 'button');
@@ -1906,29 +1987,24 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
 
       let verseIsCliche = false;
       let clicheMotivo = '';
-      if (webData && Array.isArray(webData.rimas_morfologicas)) {
-        for (const est of webData.rimas_morfologicas) {
-          if (Array.isArray(est.pares)) {
-            for (const p of est.pares) {
-              if (p.eh_cliche && (p.versos[0] === lineNum || p.versos[1] === lineNum)) {
-                verseIsCliche = true;
-                clicheMotivo = p.motivo_cliche || '';
-                break;
-              }
-            }
+      if (webData && webData.rimas && Array.isArray(webData.rimas.pares)) {
+        for (const p of webData.rimas.pares) {
+          if (p.eh_cliche && (p.versos[0] === lineNum || p.versos[1] === lineNum)) {
+            verseIsCliche = true;
+            clicheMotivo = p.motivo_cliche || '';
+            break;
           }
-          if (verseIsCliche) break;
         }
       }
 
       if (verseIsCliche) {
         rhymeBadge.classList.add('is-cliche');
-        rhymeBadge.innerHTML = `${vData.rima} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
-        rhymeBadge.title = `Rima: ${vData.rima} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
+        rhymeBadge.innerHTML = `${vData.rima.letra} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
+        rhymeBadge.title = `Rima: ${vData.rima.letra} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
       } else {
-        rhymeBadge.textContent = vData.rima;
-        const term = vData.rima_terminacao ? ` (som: "${vData.rima_terminacao}")` : '';
-        rhymeBadge.title = `Rima: ${vData.rima}${term} • Clique/toque para ver o diagnóstico`;
+        rhymeBadge.textContent = vData.rima.letra;
+        const term = vData.rima.terminacao ? ` (som: "${vData.rima.terminacao}")` : '';
+        rhymeBadge.title = `Rima: ${vData.rima.letra}${term} • Clique/toque para ver o diagnóstico`;
       }
       vincularBadgeRima(rhymeBadge, vData, lineNum, webData);
       colRight.appendChild(rhymeBadge);
@@ -1939,8 +2015,10 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
     meterBadge.className = 'badge-metro-compact meter-badge';
     meterBadge.setAttribute('role', 'button');
     meterBadge.setAttribute('tabindex', '0');
-    meterBadge.title = `${vData.classificacao} (${vData.total_metricas} sílabas métricas) • Clique/toque para ver detalhes do metro`;
-    meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${vData.icone || '#ico-metro-livre'}"></use></svg></span>`;
+    const metroRotulo = vData.metro ? vData.metro.rotulo : 'Forma Livre';
+    const metroCodigo = vData.metro ? vData.metro.codigo : 'forma_livre';
+    meterBadge.title = `${metroRotulo} (${vData.total_metricas} sílabas métricas)${vData.override_aplicado ? ' • tônicas manuais (override)' : ''} • Clique/toque para ver detalhes do metro`;
+    meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${glifo_metro(metroCodigo)}"></use></svg></span>`;
     vincularBadgeMetro(meterBadge, vData, lineNum);
     colRight.appendChild(meterBadge);
 
@@ -1952,7 +2030,7 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
       const syl = document.createElement('span');
       syl.className = 'syl-pill';
       if (s.tonica) syl.classList.add('tonica');
-      if (s.elidida) syl.classList.add('elidida');
+      if (s.fusao) syl.classList.add('elidida');
       if (s.numero_metrico === null) syl.classList.add('extrametrica');
 
       const idxSpan = document.createElement('span');
@@ -2006,7 +2084,10 @@ function renderWorkspace() {
   } else {
     alignedWorkspace.style.display = 'none';
     codeWorkspace.style.display = 'block';
-    const output = escandir(poemText, modo, pontuacao, dierese, castilho, rima);
+    const output = renderizar_saida(
+      montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+      modo,
+    );
     codeContent.textContent = output || '// Nenhum texto para analisar.';
     updateStats(null);
   }
@@ -2215,7 +2296,10 @@ async function copiarAnalise() {
   const dierese = chkDierese.checked;
   const rima = chkRima.checked;
 
-  const content = escandir(poemText, modo === 'visual' ? 'painel' : modo, pontuacao, dierese, castilho, rima);
+  const content = renderizar_saida(
+    montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+    modo === 'visual' ? 'painel' : modo,
+  );
 
   try {
     await navigator.clipboard.writeText(content);

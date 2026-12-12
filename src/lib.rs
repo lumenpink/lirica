@@ -1,15 +1,19 @@
 //! # lirica
 //!
-//! WebAssembly presentation layer for the `joaju-lirica` poetic engine.
+//! Camada de apresentação WebAssembly sobre o motor `joaju-lirica`.
+//!
+//! Decisão arquitetural (Lumen, 2026-12-12, ticket #54): o lírica é só
+//! interface. Ele envia texto + configuração para o joaju-lirica e
+//! renderiza a resposta do contrato JSON versionado
+//! (`analisar_json`/`analisar_entrada`, schema 1.0); toda a
+//! inteligência poética — escansão, cesuras, formas populares,
+//! morfologia de rimas e prosa didática das rimas — mora no motor.
+//! Classificações são casadas pelos códigos estáveis do contrato
+//! (`metro.codigo`, `forma.codigo`, `qualidade.codigo`/`grau`), nunca
+//! por substring de rótulo.
 
-pub mod morphology_resolver;
-
-use joaju_lirica::morphology::{classificar_rimas_poema, QualidadeRima};
-use joaju_lirica::{
-    avaliar_forma_poetica, avaliar_qualidade_rimas, escandir_poema, parse_lirica_block,
-    render_painel, render_typst, DiagnosticoForma, InfoAvaliacaoRima, Poema, PoemaConfig,
-};
-use morphology_resolver::{avaliar_par_conservador, refinar_token_terminal};
+use joaju_lirica::contract::Analise;
+use joaju_lirica::{analisar_entrada, analisar_json, AnaliseConfig, AnaliseInput, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -28,109 +32,11 @@ pub struct ExemploPoema {
     pub texto: String,
 }
 
-/// Structured verse scansion output for rich web rendering.
-#[derive(Serialize, Deserialize)]
-pub struct VersoFormatado {
-    /// Original raw line.
-    pub original: String,
-    /// Scansion textual notation (e.g. "1:A - 2:mor - 3:é...").
-    pub escansao: String,
-    /// Rhythm classification (e.g. "Decassílabo Heroico").
-    pub classificacao: String,
-    /// Distinctive Unicode icon representing the metric classification.
-    pub icone: String,
-    /// Metric syllable count.
-    pub total_metricas: usize,
-    /// Phonetic syllable count.
-    pub total_foneticas: usize,
-    /// Tonic stress positions (1-indexed).
-    pub tonicas: Vec<usize>,
-    /// Syllable details.
-    pub silabas: Vec<SilabaDetalhe>,
-    /// Rhyme scheme identifier (e.g. "A", "B", "C").
-    pub rima: Option<String>,
-    /// Rhyme termination phonemes (e.g. "-er", "-ente").
-    pub rima_terminacao: Option<String>,
-    /// Índices métricos (1-based) após os quais ocorrem cesuras rítmicas canônicas.
-    pub cesuras: Vec<usize>,
-}
-
-/// Syllable details for visual highlighting.
-#[derive(Serialize, Deserialize)]
-pub struct SilabaDetalhe {
-    /// Syllable text.
-    pub texto: String,
-    /// Whether this syllable carries tonic stress.
-    pub tonica: bool,
-    /// Metric index if counted (ends at final tonic under Castilho rule).
-    pub numero_metrico: Option<usize>,
-    /// Whether this syllable participates in an elision/sinalefa.
-    pub elidida: bool,
-}
-
-/// Evaluated rhyme pair details for web presentation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ParRimaWeb {
-    /// 1-based verse indices of the pair (e.g. 1 and 4 for ABBA).
-    pub versos: (usize, usize),
-    /// Rhyming terminal tokens (e.g. ("amor", "dor")).
-    pub tokens: (String, String),
-    /// Qualitative classification tag ("Rica", "Pobre", "Preciosa", "Rara", "ProvavelPobre", "ProvavelRica", "Indeterminada").
-    pub qualidade: String,
-    /// Detailed rationale or hypothesis explanation.
-    pub detalhe: Option<String>,
-    /// Audit note.
-    pub auditoria: String,
-    /// Whether the pair constitutes an archaic/hyper-saturated literary cliché.
-    pub eh_cliche: bool,
-    /// Pedagogical explanation of the cliché if applicable.
-    pub motivo_cliche: Option<String>,
-    /// Nomes em português das classes morfológicas inferidas para cada termo do par (ex.: (["Substantivo", "Adjetivo"], ["Adjetivo"])).
-    pub classes_morfologicas: (Vec<String>, Vec<String>),
-    /// Explicação em prosa límpida e acessível para leigos sobre a qualidade e valor lírico do par.
-    pub explicacao_prosa: String,
-}
-
-/// Rhyme diagnostics grouped per stanza.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EstrofeRimasWeb {
-    /// Zero-based index of the stanza.
-    pub estrofe_indice: usize,
-    /// Evaluated rhyme pairs in this stanza.
-    pub pares: Vec<ParRimaWeb>,
-}
-
-/// Layout information for a stanza.
-#[derive(Serialize, Deserialize)]
-pub struct EstrofeWeb {
-    /// Zero-based index of the stanza.
-    pub indice: usize,
-    /// Verse indices in the `versos` array that belong to this stanza.
-    pub versos_indices: Vec<usize>,
-    /// Number of verses in this stanza.
-    pub total_versos: usize,
-}
-
-/// Complete poem analysis output for the web interface.
-#[derive(Serialize, Deserialize)]
-pub struct AnaliseWeb {
-    /// Verses formatted with metric and rhyme data.
-    pub versos: Vec<VersoFormatado>,
-    /// Stanzas layout.
-    pub estrofes: Vec<EstrofeWeb>,
-    /// Overall poem rhyme scheme (e.g. "ABBA", "ABCB").
-    pub esquema_rima: Option<String>,
-    /// Detected poetic form and fuzzy adherence score (e.g. Décima Espinela, Soneto).
-    pub forma_poetica: Option<DiagnosticoForma>,
-    /// Qualitative and acoustic evaluation of rhymes.
-    pub avaliacao_rima: Option<InfoAvaliacaoRima>,
-    /// Morphological rhyme quality and cliché diagnostics grouped by stanza.
-    pub rimas_morfologicas: Option<Vec<EstrofeRimasWeb>>,
-}
-
-/// Scans a text block of verses and returns the rendered result according to options.
-/// Sanitiza o texto de entrada para escansão, expurgando cabeçalhos Markdown (# Título e ## Autor)
-/// para que não sejam computados como versos poéticos nem formem estrofes espúrias.
+/// Sanitiza o texto de entrada para escansão, expurgando cabeçalhos
+/// Markdown (# Título e ## Autor) para que não sejam computados como
+/// versos poéticos nem formem estrofes espúrias. É preocupação da
+/// interface (o editor guarda título/autor em Markdown), não do motor:
+/// título/autor extraídos vão nos campos próprios do contrato.
 fn sanitizar_texto_escansao(texto: &str) -> String {
     let mut linhas: Vec<&str> = texto
         .lines()
@@ -140,7 +46,6 @@ fn sanitizar_texto_escansao(texto: &str) -> String {
         })
         .collect();
 
-    // Descarta linhas vazias residuais no início (ex.: espaçamento entre metadados e primeiro verso)
     while let Some(primeira) = linhas.first() {
         if primeira.trim().is_empty() {
             linhas.remove(0);
@@ -149,7 +54,6 @@ fn sanitizar_texto_escansao(texto: &str) -> String {
         }
     }
 
-    // Descarta linhas vazias residuais no final
     while let Some(ultima) = linhas.last() {
         if ultima.trim().is_empty() {
             linhas.pop();
@@ -161,334 +65,155 @@ fn sanitizar_texto_escansao(texto: &str) -> String {
     linhas.join("\n")
 }
 
-#[wasm_bindgen]
-pub fn escandir(
-    texto: &str,
-    modo_saida: &str,
-    elidir_pontuacao: bool,
-    dierese_crescente: bool,
-    contagem_castilho: bool,
-    analisar_rima: bool,
-) -> String {
-    if texto.trim().is_empty() {
-        return String::new();
-    }
-
-    let texto_limpo = sanitizar_texto_escansao(texto);
-    if texto_limpo.trim().is_empty() {
-        return String::new();
-    }
-
-    let has_directives = texto_limpo.lines().any(|l| l.trim().starts_with("%%"));
-
-    let (config, poema) = if has_directives {
-        match parse_lirica_block(&texto_limpo) {
-            Ok((cfg, p)) => (cfg, p),
-            Err(_) => {
-                let p = escandir_poema(
-                    &texto_limpo,
-                    elidir_pontuacao,
-                    dierese_crescente,
-                    contagem_castilho,
-                    analisar_rima,
-                );
-                (
-                    PoemaConfig {
-                        elidir_pontuacao,
-                        dierese_crescente,
-                        contagem_castilho,
-                        analisar_rima,
-                        ..Default::default()
-                    },
-                    p,
-                )
+fn extrair_cabecalho_markdown(texto: &str) -> (Option<String>, Option<String>) {
+    let mut titulo = None;
+    let mut autor = None;
+    for linha in texto.lines() {
+        let t = linha.trim_start();
+        if let Some(resto) = t.strip_prefix("## ") {
+            if autor.is_none() && !resto.trim().is_empty() {
+                autor = Some(resto.trim().to_string());
+            }
+        } else if let Some(resto) = t.strip_prefix("# ") {
+            if titulo.is_none() && !resto.trim().is_empty() {
+                titulo = Some(resto.trim().to_string());
             }
         }
+    }
+    (titulo, autor)
+}
+
+/// Prepara a entrada do contrato: aceita o objeto completo
+/// (`AnaliseInput`) ou texto puro do poema, sanitiza cabeçalhos
+/// Markdown do texto e completa título/autor a partir deles quando
+/// os campos vêm vazios. Entrada inválida devolve o erro estruturado
+/// do próprio contrato (`entrada_invalida`).
+fn preparar_entrada(entrada: &str) -> Result<AnaliseInput, String> {
+    let mut input = if entrada.trim_start().starts_with('{') {
+        match serde_json::from_str::<AnaliseInput>(entrada) {
+            Ok(input) => input,
+            Err(_) => return Err(analisar_json(entrada)),
+        }
     } else {
-        let p = escandir_poema(
-            &texto_limpo,
-            elidir_pontuacao,
-            dierese_crescente,
-            contagem_castilho,
-            analisar_rima,
-        );
-        (
-            PoemaConfig {
-                elidir_pontuacao,
-                dierese_crescente,
-                contagem_castilho,
-                analisar_rima,
-                ..Default::default()
-            },
-            p,
-        )
+        AnaliseInput {
+            texto: entrada.to_string(),
+            titulo: None,
+            autor: None,
+            config: AnaliseConfig::default(),
+            overrides: Vec::new(),
+        }
     };
+    let (titulo_md, autor_md) = extrair_cabecalho_markdown(&input.texto);
+    if input.titulo.as_deref().unwrap_or("").trim().is_empty() {
+        input.titulo = titulo_md;
+    }
+    if input.autor.as_deref().unwrap_or("").trim().is_empty() {
+        input.autor = autor_md;
+    }
+    input.texto = sanitizar_texto_escansao(&input.texto);
+    Ok(input)
+}
 
-    match modo_saida.to_lowercase().as_str() {
-        "typst" => render_typst(&config, &poema),
-        "json" => match serde_json::to_string_pretty(&poema) {
-            Ok(j) => j,
-            Err(e) => format!("{{\"error\": \"{}\"}}", e),
+/// Ponto único de análise da interface: JSON do contrato entra, JSON
+/// do contrato sai (resposta com `schema_version`, `engine_version`,
+/// config efetiva, versos, forma, rimas com grau epistêmico e
+/// `avisos`; falhas como `{erro:{codigo,mensagem}}`).
+#[wasm_bindgen]
+pub fn analisar_contrato(entrada_json: &str) -> String {
+    match preparar_entrada(entrada_json) {
+        Ok(input) => match serde_json::to_string(&input) {
+            Ok(json) => analisar_json(&json),
+            Err(e) => format!(
+                "{{\"erro\":{{\"codigo\":\"entrada_invalida\",\"mensagem\":\"{}\"}}}}",
+                e
+            ),
         },
-        "texto" => poema.linhas_originais.join("\n"),
-        "visual" | "html" => render_visual_json(&poema, &texto_limpo),
-        _ => render_painel(&poema),
+        Err(erro_json) => erro_json,
     }
 }
 
-fn is_fim_palavra(texto: &str, byte_pos: usize) -> bool {
-    if byte_pos >= texto.len() {
-        return true;
-    }
-    let restante = &texto[byte_pos..];
-    if let Some(c) = restante.chars().next() {
-        !c.is_alphabetic() && c != '\''
-    } else {
-        true
+/// Compatibilidade real de schema: mesma versão maior do contrato
+/// suportado, menor qualquer (campos/códigos novos são ignorados).
+/// Não é teste de prefixo: "10.0" e "1" são incompatíveis.
+pub fn schema_compativel(schema: &str) -> bool {
+    let mut partes = schema.split('.');
+    let (Some(maior), Some(menor), None) = (partes.next(), partes.next(), partes.next()) else {
+        return false;
+    };
+    let maior_suportada = SCHEMA_VERSION.split('.').next().unwrap_or("");
+    !maior.is_empty()
+        && maior.chars().all(|c| c.is_ascii_digit())
+        && !menor.is_empty()
+        && menor.chars().all(|c| c.is_ascii_digit())
+        && maior == maior_suportada
+}
+
+/// Glifo SVG editorial do metro, derivado do código estável
+/// `metro.codigo` do contrato (fonte única: card e site usam esta
+/// função). Código desconhecido cai no glifo de forma livre, como
+/// manda o contrato para códigos novos.
+fn glifo_metro_codigo(codigo: &str) -> &'static str {
+    match codigo {
+        "alexandrino_classico" => "#ico-metro-alexandrino",
+        "decassilabo_heroico" => "#ico-metro-heroico",
+        "decassilabo_safico" => "#ico-metro-safico",
+        "decassilabo_martelo" => "#ico-metro-martelo",
+        "decassilabo" => "#ico-metro-decassilabo",
+        "redondilha_maior" | "heptassilabo" => "#ico-metro-redondilha-maior",
+        "redondilha_menor" | "pentassilabo" => "#ico-metro-redondilha-menor",
+        "dodecassilabo" => "#ico-metro-dodecassilabo",
+        "octossilabo" => "#ico-metro-octossilabo",
+        "eneassilabo" => "#ico-metro-eneassilabo",
+        "hendecassilabo" => "#ico-metro-hendecassilabo",
+        _ => "#ico-metro-livre",
     }
 }
 
-/// Identifica deterministricamente cesuras rítmicas clássicas em versos longos,
-/// respeitando estritamente a fronteira de vocábulo (word boundary).
-fn detectar_cesuras(
-    orig: &str,
-    silabas: &[joaju_lirica::SilabaPoetica],
-    total_metricas: usize,
-    tonicas: &[usize],
-    classificacao: &str,
-) -> Vec<usize> {
-    if total_metricas != 10 && total_metricas != 12 {
-        return Vec::new();
-    }
-
-    let mut cesuras = Vec::new();
-
-    if total_metricas == 10 {
-        let eh_safico = classificacao.contains("Sáfico")
-            || (tonicas.contains(&4) && (tonicas.contains(&8) || !tonicas.contains(&6)));
-
-        if eh_safico {
-            // Decassílabo Sáfico: cesura ancorada na 4ª sílaba métrica
-            let s4 = silabas.iter().find(|s| s.numero_metrico == Some(4));
-            let s5 = silabas.iter().find(|s| s.numero_metrico == Some(5));
-
-            if let Some(syl4) = s4 {
-                if is_fim_palavra(orig, syl4.span.end) {
-                    cesuras.push(4);
-                } else if let Some(syl5) = s5 {
-                    if is_fim_palavra(orig, syl5.span.end) {
-                        cesuras.push(5);
-                    }
-                }
-            }
-        } else {
-            // Decassílabo Heroico: preferência por cesura na 6ª sílaba métrica
-            let s6 = silabas.iter().find(|s| s.numero_metrico == Some(6));
-            let s4 = silabas.iter().find(|s| s.numero_metrico == Some(4));
-            let s5 = silabas.iter().find(|s| s.numero_metrico == Some(5));
-
-            if let Some(syl6) = s6 {
-                if is_fim_palavra(orig, syl6.span.end) {
-                    cesuras.push(6);
-                } else if tonicas.contains(&4) {
-                    // Se a 6ª sílaba não encerra palavra mas há tônica na 4ª (ex.: "Amor é fogo que arde..."),
-                    // a pausa natural ocorre no 1º hemistíquio sáfico/lírico (4 ou 5)
-                    if let Some(syl4) = s4 {
-                        if is_fim_palavra(orig, syl4.span.end) {
-                            cesuras.push(4);
-                        } else if let Some(syl5) = s5 {
-                            if is_fim_palavra(orig, syl5.span.end) {
-                                cesuras.push(5);
-                            }
-                        }
-                    }
-                } else {
-                    let s7 = silabas.iter().find(|s| s.numero_metrico == Some(7));
-                    if let Some(syl7) = s7 {
-                        if is_fim_palavra(orig, syl7.span.end) {
-                            cesuras.push(7);
-                        }
-                    }
-                }
-            }
-        }
-    } else if total_metricas == 12 {
-        // Alexandrino Clássico (6 + 6)
-        let s6 = silabas.iter().find(|s| s.numero_metrico == Some(6));
-        let s7 = silabas.iter().find(|s| s.numero_metrico == Some(7));
-
-        if let Some(syl6) = s6 {
-            if is_fim_palavra(orig, syl6.span.end) {
-                cesuras.push(6);
-            } else if let Some(syl7) = s7 {
-                if is_fim_palavra(orig, syl7.span.end) {
-                    cesuras.push(7);
-                }
-            }
-        }
-    }
-
-    cesuras
+/// Glifo SVG do metro pelo código do contrato (ver
+/// `glifo_metro_codigo`).
+#[wasm_bindgen]
+pub fn glifo_metro(codigo: &str) -> String {
+    glifo_metro_codigo(codigo).to_string()
 }
 
-/// Avalia a forma poética com reconhecimento enriquecido de formas tradicionais e populares brasileiras:
-/// Galope à Beira-Mar, Pajada Gaúcha (Décima Campeira) e Folhetos de Cordel Encadeados (com marco de 32 estrofes).
-fn avaliar_forma_poetica_expandida(poema: &Poema) -> Option<DiagnosticoForma> {
-    let total_versos = poema.versos.len();
-    if total_versos == 0 {
-        return None;
+/// Renderiza os modos textuais (painel, typst, texto puro, json) a
+/// partir da resposta do contrato — apresentação pura, sem regra
+/// poética nova. Texto sem versos devolve vazio, como antes.
+#[wasm_bindgen]
+pub fn renderizar_saida(entrada_json: &str, modo: &str) -> String {
+    let input = match preparar_entrada(entrada_json) {
+        Ok(input) => input,
+        Err(erro_json) => return erro_json,
+    };
+    if input.texto.trim().is_empty() {
+        return String::new();
     }
-
-    // 1. Detecção de Galope à Beira-Mar
-    // Estrofe de 10 versos em métrica decassílaba/hendecassílaba com refrão em "beira do mar"
-    if total_versos == 10 {
-        if let Some(ultimo_verso) = poema.linhas_originais.last() {
-            let u_lower = ultimo_verso.to_lowercase();
-            if u_lower.contains("beira do mar")
-                || u_lower.contains("beira-mar")
-                || u_lower.contains("beiramar")
-            {
-                let layout = format!("10 versos = {} versos", total_versos);
-                return Some(DiagnosticoForma {
-                    nome: "Galope à Beira-Mar".to_string(),
-                    confianca_percentual: 95,
-                    descricao: "Forma virtuosística da cantoria e do repente nordestino em décimas com ritmo galopante e refrão obrigatório à beira do mar.".to_string(),
-                    padrao_esperado: "Décima de 10 versos (10 ou 11 sílabas), rimas ABBAACCDDC com terminação em 'beira do mar'".to_string(),
-                    estrutura_detectada: layout,
-                    observacoes: vec![
-                        "Refrão canônico de encerramento ('beira do mar') identificado no 10º verso.".to_string(),
-                        "Estrutura estrófica de décima e rimas em plena conformidade com a tradição nordestina.".to_string(),
-                    ],
-                });
-            }
-        }
-    }
-
-    // 2. Detecção de Pajada Gaúcha (Décima Campeira)
-    // 10 versos em Redondilha Maior (média métrica ~7) com rimas espinelianas e léxico/contexto campeiro
-    if total_versos == 10 {
-        let media_metricas: f64 = poema
-            .versos
-            .iter()
-            .map(|v| v.total_metricas as f64)
-            .sum::<f64>()
-            / 10.0;
-        let texto_completo = poema.linhas_originais.join(" ").to_lowercase();
-        let eh_lexico_gaucho = texto_completo.contains("gaucho")
-            || texto_completo.contains("gaúch")
-            || texto_completo.contains("campeir")
-            || texto_completo.contains("pajada")
-            || texto_completo.contains("mission")
-            || texto_completo.contains("guitarra")
-            || texto_completo.contains("pampa");
-
-        if (media_metricas - 7.0).abs() <= 1.2
-            && (eh_lexico_gaucho
-                || poema
-                    .linhas_originais
-                    .iter()
-                    .any(|l| l.contains("campeira") || l.contains("missioneira")))
-        {
-            let layout = format!("10 versos = {} versos", total_versos);
-            return Some(DiagnosticoForma {
-                nome: "Pajada Gaúcha (Décima Campeira)".to_string(),
-                confianca_percentual: 95,
-                descricao: "Forma poética tradicional e de improviso da cultura gauchesca em Redondilha Maior (7 sílabas), imortalizada por Jayme Caetano Braun.".to_string(),
-                padrao_esperado: "Décima de 10 versos em Redondilha Maior (7 sílabas), rimas espinelianas ABBAACCDDC".to_string(),
-                estrutura_detectada: layout,
-                observacoes: vec![
-                    "Métrica em Redondilha Maior e esquema de rimas espineliano típico da pajada missioneira.".to_string(),
-                    "Cadência e imagética da tradição poética sul-rio-grandense.".to_string(),
-                ],
-            });
-        }
-    }
-
-    // 3. Detecção de Folheto de Cordel Encadeado (Sextilhas)
-    let num_estrofes = poema.estrofes.len();
-    if num_estrofes >= 2 && poema.estrofes.iter().all(|e| e.versos.len() == 6) {
-        let media_metricas: f64 = poema
-            .versos
-            .iter()
-            .map(|v| v.total_metricas as f64)
-            .sum::<f64>()
-            / (total_versos as f64);
-        if (media_metricas - 7.0).abs() <= 1.2 {
-            let layout = format!(
-                "{} estrofes de 6 versos = {} versos",
-                num_estrofes, total_versos
-            );
-            let mut obs = vec![format!(
-                "Sequência encadeada de {} sextilhas em Redondilha Maior (7 sílabas).",
-                num_estrofes
-            )];
-            if num_estrofes == 32 {
-                obs.push(
-                    "Folheto de Cordel canônico de 8 páginas (padrão tipográfico clássico de 32 estrofes in-octavo)."
-                        .to_string(),
-                );
-            }
-
-            return Some(DiagnosticoForma {
-                nome: if num_estrofes == 32 {
-                    "Folheto de Cordel (32 Estrofes Canônicas)".to_string()
-                } else {
-                    "Folheto de Cordel (Sextilhas Encadeadas)".to_string()
-                },
-                confianca_percentual: 95,
-                descricao: "Narrativa lírica e épica tradicional da literatura de cordel brasileira, estruturada em sextilhas encadeadas.".to_string(),
-                padrao_esperado: "Sextilhas de 6 versos em Redondilha Maior (7 sílabas), rimas ABCBDB ou XAXBXB".to_string(),
-                estrutura_detectada: layout,
-                observacoes: obs,
-            });
-        }
-    }
-
-    // 4. Fallback canônico para o validador base
-    avaliar_forma_poetica(poema)
-}
-
-/// Mapeia o nome descritivo de uma classificação métrica para seu ID de glifo SVG canônico.
-pub fn mapear_id_glifo_metro(classificacao: &str) -> &'static str {
-    if classificacao.contains("Alexandrino") {
-        "#ico-metro-alexandrino"
-    } else if classificacao.contains("Heroico") || classificacao.contains("Heróico") {
-        "#ico-metro-heroico"
-    } else if classificacao.contains("Sáfico") || classificacao.contains("Safico") {
-        "#ico-metro-safico"
-    } else if classificacao.contains("Martelo") {
-        "#ico-metro-martelo"
-    } else if classificacao.contains("Decassílabo") || classificacao.contains("Decassilabo") {
-        "#ico-metro-decassilabo"
-    } else if classificacao.contains("Redondilha Maior")
-        || classificacao.contains("Heptassílabo")
-        || classificacao.contains("Heptassilabo")
-    {
-        "#ico-metro-redondilha-maior"
-    } else if classificacao.contains("Redondilha Menor")
-        || classificacao.contains("Pentassílabo")
-        || classificacao.contains("Pentassilabo")
-    {
-        "#ico-metro-redondilha-menor"
-    } else if classificacao.contains("Dodecassílabo") || classificacao.contains("Dodecassilabo") {
-        "#ico-metro-dodecassilabo"
-    } else if classificacao.contains("Octossílabo") || classificacao.contains("Octossilabo") {
-        "#ico-metro-octossilabo"
-    } else if classificacao.contains("Eneassílabo") || classificacao.contains("Eneassilabo") {
-        "#ico-metro-eneassilabo"
-    } else if classificacao.contains("Hendecassílabo") || classificacao.contains("Hendecassilabo")
-    {
-        "#ico-metro-hendecassilabo"
-    } else {
-        "#ico-metro-livre"
+    match modo.to_lowercase().as_str() {
+        "json" | "visual" => analisar_contrato(entrada_json),
+        "texto" => match analisar_entrada(&input) {
+            Ok(analise) => analise
+                .versos
+                .iter()
+                .map(|v| v.original.as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Err(e) => e.to_string(),
+        },
+        "typst" => match analisar_entrada(&input) {
+            Ok(analise) => render_typst_contrato(&analise),
+            Err(e) => e.to_string(),
+        },
+        _ => match analisar_entrada(&input) {
+            Ok(analise) => render_painel_contrato(&analise),
+            Err(e) => e.to_string(),
+        },
     }
 }
 
-fn render_visual_json(poema: &Poema, raw_text: &str) -> String {
-    let mut resultado = Vec::new();
-
-    for (orig, esc) in poema.linhas_originais.iter().zip(poema.versos.iter()) {
-        let partes: Vec<String> = esc
+fn render_painel_contrato(analise: &Analise) -> String {
+    let mut out = String::new();
+    for verso in &analise.versos {
+        let partes: Vec<String> = verso
             .silabas
             .iter()
             .map(|s| {
@@ -505,168 +230,89 @@ fn render_visual_json(poema: &Poema, raw_text: &str) -> String {
             })
             .collect();
 
-        let silabas: Vec<SilabaDetalhe> = esc
-            .silabas
-            .iter()
-            .map(|s| SilabaDetalhe {
-                texto: s.texto.clone(),
-                tonica: s.tonica,
-                numero_metrico: s.numero_metrico,
-                elidida: s.fusao,
-            })
-            .collect();
+        let class_str = verso
+            .metro
+            .as_ref()
+            .map(|m| m.rotulo.as_str())
+            .unwrap_or("Indeterminado");
+        let rima_str = match &verso.rima {
+            Some(r) => format!("[{}] ", r.letra),
+            None => String::new(),
+        };
 
-        let class_name = esc
-            .classificacao
-            .clone()
-            .unwrap_or_else(|| "Forma Livre".to_string());
-        let icone = mapear_id_glifo_metro(&class_name).to_string();
-
-        let cesuras = detectar_cesuras(
-            orig,
-            &esc.silabas,
-            esc.total_metricas,
-            &esc.esquema_tonico,
-            &class_name,
-        );
-
-        resultado.push(VersoFormatado {
-            original: orig.clone(),
-            escansao: partes.join(" - "),
-            classificacao: class_name,
-            icone,
-            total_metricas: esc.total_metricas,
-            total_foneticas: esc.silabas.len(),
-            tonicas: esc.esquema_tonico.clone(),
-            silabas,
-            rima: esc.rima.clone(),
-            rima_terminacao: esc.rima_terminacao.clone(),
-            cesuras,
-        });
+        out.push_str(&format!(
+            "{:<40} │ {} │ {}{} [Tônicas: {:?}]\n",
+            verso.original,
+            partes.join("-"),
+            rima_str,
+            class_str,
+            verso.tonicas
+        ));
     }
 
-    let forma_poetica = avaliar_forma_poetica_expandida(poema);
-    let avaliacao_rima = if poema.esquema_rima.is_some() {
-        Some(avaliar_qualidade_rimas(poema))
-    } else {
-        None
-    };
-
-    let mut estrofes = Vec::new();
-    let mut v_idx = 0;
-    for (i, e) in poema.estrofes.iter().enumerate() {
-        let count = e.versos.len();
-        let indices = (v_idx..v_idx + count).collect();
-        v_idx += count;
-        estrofes.push(EstrofeWeb {
-            indice: i,
-            versos_indices: indices,
-            total_versos: count,
-        });
+    if let Some(esq) = &analise.esquema_rima {
+        out.push_str(&format!("\nEsquema Rímico: {}\n", esq));
     }
 
-    let rimas_morfologicas = if poema.esquema_rima.is_some() {
-        let texto_limpo: String = raw_text
-            .lines()
-            .filter(|l| !l.trim().starts_with("%%"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let todas_linhas_versos: Vec<&str> = texto_limpo
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .collect();
+    out
+}
 
-        let rel = classificar_rimas_poema(&texto_limpo);
-        let estrofes_web = rel
-            .estrofes
-            .into_iter()
-            .enumerate()
-            .map(|(i, est)| EstrofeRimasWeb {
-                estrofe_indice: i,
-                pares: est
-                    .pares_avaliados
-                    .into_iter()
-                    .map(|p| {
-                        let linha_1 = todas_linhas_versos
-                            .get(p.versos.0.saturating_sub(1))
-                            .copied()
-                            .unwrap_or("");
-                        let linha_2 = todas_linhas_versos
-                            .get(p.versos.1.saturating_sub(1))
-                            .copied()
-                            .unwrap_or("");
+fn render_typst_contrato(analise: &Analise) -> String {
+    let mut typst = String::new();
+    if let Some(titulo) = &analise.titulo {
+        typst.push_str(&format!("== {}\n", titulo));
+    }
+    if let Some(autor) = &analise.autor {
+        typst.push_str(&format!("_por {}_\n\n", autor));
+    }
 
-                        let mut tok1 = refinar_token_terminal(linha_1);
-                        if tok1.texto.is_empty() {
-                            tok1.texto = p.tokens.0.clone();
-                            tok1.base = p.tokens.0.clone();
-                        }
-                        let mut tok2 = refinar_token_terminal(linha_2);
-                        if tok2.texto.is_empty() {
-                            tok2.texto = p.tokens.1.clone();
-                            tok2.base = p.tokens.1.clone();
-                        }
+    typst.push_str("#align(center)[\n#block(width: auto)[\n");
+    for verso in &analise.versos {
+        let class = verso
+            .metro
+            .as_ref()
+            .map(|m| m.rotulo.as_str())
+            .unwrap_or("");
+        let rima = verso.rima.as_ref().map(|r| r.letra.as_str()).unwrap_or("");
+        typst.push_str(&format!(
+            "  #grid(columns: (1fr, auto), align: (left, right), [{}], text(size: 8pt, fill: luma(120))[{} {} ({}s)])\n",
+            verso.original, rima, class, verso.total_metricas
+        ));
+    }
+    typst.push_str("]\n]\n");
+    typst
+}
 
-                        let detalhe_orig = match &p.classificacao {
-                            QualidadeRima::ProvavelPobre { justificativa } => {
-                                Some(justificativa.clone())
-                            }
-                            QualidadeRima::ProvavelRica { justificativa } => {
-                                Some(justificativa.clone())
-                            }
-                            QualidadeRima::Indeterminada { motivo } => {
-                                Some(format!("{:?}", motivo))
-                            }
-                            _ => None,
-                        };
-
-                        let res = avaliar_par_conservador(
-                            &tok1,
-                            &tok2,
-                            &p.classificacao,
-                            detalhe_orig.as_deref(),
-                        );
-
-                        let qualidade = match &res.qualidade {
-                            QualidadeRima::Pobre => "Pobre".to_string(),
-                            QualidadeRima::Rica => "Rica".to_string(),
-                            QualidadeRima::Preciosa => "Preciosa".to_string(),
-                            QualidadeRima::Rara => "Rara".to_string(),
-                            QualidadeRima::ProvavelPobre { .. } => "ProvavelPobre".to_string(),
-                            QualidadeRima::ProvavelRica { .. } => "ProvavelRica".to_string(),
-                            QualidadeRima::Indeterminada { .. } => "Indeterminada".to_string(),
-                        };
-
-                        ParRimaWeb {
-                            versos: p.versos,
-                            tokens: p.tokens,
-                            qualidade,
-                            detalhe: res.detalhe,
-                            auditoria: format!("{:?}", p.auditoria),
-                            eh_cliche: p.eh_cliche,
-                            motivo_cliche: p.motivo_cliche,
-                            classes_morfologicas: res.classes,
-                            explicacao_prosa: res.prosa,
-                        }
-                    })
-                    .collect(),
-            })
-            .collect();
-        Some(estrofes_web)
-    } else {
-        None
-    };
-
-    let web_out = AnaliseWeb {
-        versos: resultado,
-        estrofes,
-        esquema_rima: poema.esquema_rima.clone(),
-        forma_poetica,
-        avaliacao_rima,
-        rimas_morfologicas,
-    };
-
-    serde_json::to_string(&web_out).unwrap_or_else(|_| "{}".to_string())
+fn entrada_de_flags(
+    texto: &str,
+    titulo: &str,
+    autor: &str,
+    pontuacao: bool,
+    dierese: bool,
+    castilho: bool,
+    rima: bool,
+) -> AnaliseInput {
+    AnaliseInput {
+        texto: sanitizar_texto_escansao(texto),
+        titulo: if titulo.trim().is_empty() {
+            None
+        } else {
+            Some(titulo.trim().to_string())
+        },
+        autor: if autor.trim().is_empty() {
+            None
+        } else {
+            Some(autor.trim().to_string())
+        },
+        config: AnaliseConfig {
+            elidir_pontuacao: pontuacao,
+            dierese_crescente: dierese,
+            contagem_castilho: castilho,
+            analisar_rima: rima,
+            metro_alvo: None,
+        },
+        overrides: Vec::new(),
+    }
 }
 
 fn escape_xml(s: &str) -> String {
@@ -776,21 +422,22 @@ pub fn gerar_card_svg(
         );
     }
 
-    let json_visual = escandir(texto, "visual", pontuacao, dierese, castilho, rima);
-    let analise: Result<AnaliseWeb, _> = serde_json::from_str(&json_visual);
-    let analise = match analise {
+    // Análise pelo contrato JSON do joaju-lirica (ticket #54): o card
+    // só renderiza a resposta, casando por códigos estáveis.
+    let entrada = entrada_de_flags(texto, titulo, autor, pontuacao, dierese, castilho, rima);
+    let analise = match analisar_entrada(&entrada) {
         Ok(a) => a,
         Err(_) => {
             return "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Erro ao escandir poema</text></svg>".to_string()
         }
     };
 
-    let versos_selecionados: Vec<(usize, &VersoFormatado)> =
+    let versos_selecionados: Vec<(usize, &joaju_lirica::contract::VersoAnalise)> =
         if estrofe_idx >= 0 && (estrofe_idx as usize) < analise.estrofes.len() {
             let est = &analise.estrofes[estrofe_idx as usize];
-            est.versos_indices
+            est.versos
                 .iter()
-                .filter_map(|&i| analise.versos.get(i).map(|v| (i + 1, v)))
+                .filter_map(|&i| analise.versos.get(i - 1).map(|v| (i, v)))
                 .collect()
         } else {
             analise
@@ -830,9 +477,7 @@ pub fn gerar_card_svg(
             num_gaps += 1;
         } else {
             for est in &analise.estrofes {
-                if est.versos_indices.last() == Some(&(prev_num - 1))
-                    && est.versos_indices.first() != Some(&(curr_num - 1))
-                {
+                if est.versos.last() == Some(&prev_num) && est.versos.first() != Some(&curr_num) {
                     num_gaps += 1;
                     break;
                 }
@@ -974,33 +619,27 @@ pub fn gerar_card_svg(
         current_y += 15;
     }
 
-    let eh_toante_geral = analise
-        .avaliacao_rima
-        .as_ref()
-        .map(|av| av.pureza_acustica.to_lowercase().contains("toante"))
-        .unwrap_or(false);
-
+    // Qualidade da rima do verso pelo código estável do contrato,
+    // com o grau epistêmico no rótulo da legenda. Sem código de
+    // pureza acústica no contrato, o card não troca o glifo por
+    // "toante" a partir de substring do rótulo agregado.
     let obter_info_rima_verso = |verso_num: usize| -> Option<(&'static str, &'static str, bool)> {
-        if let Some(rimas_morf) = &analise.rimas_morfologicas {
-            for est in rimas_morf {
-                for par in &est.pares {
-                    if par.versos.0 == verso_num || par.versos.1 == verso_num {
-                        if eh_toante_geral {
-                            return Some(("#ico-rima-toante", "Toante", par.eh_cliche));
-                        }
-                        let (ico, tag) = match par.qualidade.as_str() {
-                            "Rica" => ("#ico-rima-rica", "Rica"),
-                            "Pobre" => ("#ico-rima-pobre", "Pobre"),
-                            "Preciosa" => ("#ico-rima-preciosa", "Preciosa"),
-                            "Rara" => ("#ico-rima-rara", "Rara"),
-                            "ProvavelRica" | "ProvavelPobre" | "Indeterminada" => {
-                                ("#ico-rima-indeterminada", "Indeterminada")
-                            }
-                            _ => ("", ""),
-                        };
-                        return Some((ico, tag, par.eh_cliche));
-                    }
-                }
+        for par in &analise.rimas.pares {
+            if par.versos.0 == verso_num || par.versos.1 == verso_num {
+                let (ico, tag) = match par.qualidade.codigo.as_str() {
+                    "rica" => ("#ico-rima-rica", "Rima Rica"),
+                    "pobre" => ("#ico-rima-pobre", "Rima Pobre"),
+                    "preciosa" => ("#ico-rima-preciosa", "Rima Preciosa"),
+                    "rara" => ("#ico-rima-rara", "Rima Rara"),
+                    "provavel_rica" => ("#ico-rima-indeterminada", "Rima Rica (grau provável)"),
+                    "provavel_pobre" => ("#ico-rima-indeterminada", "Rima Pobre (grau provável)"),
+                    "indeterminada" => (
+                        "#ico-rima-indeterminada",
+                        "Rima Indeterminada (pelo motor automático)",
+                    ),
+                    _ => ("", ""),
+                };
+                return Some((ico, tag, par.eh_cliche));
             }
         }
         None
@@ -1010,10 +649,10 @@ pub fn gerar_card_svg(
         if idx > 0 {
             let (prev_num, _) = versos_selecionados[idx - 1];
             let is_stanza_break = *v_num > prev_num + 1
-                || analise.estrofes.iter().any(|e| {
-                    e.versos_indices.last() == Some(&(prev_num - 1))
-                        && e.versos_indices.first() != Some(&(v_num - 1))
-                });
+                || analise
+                    .estrofes
+                    .iter()
+                    .any(|e| e.versos.last() == Some(&prev_num) && e.versos.first() != Some(v_num));
             if is_stanza_break {
                 current_y += stanza_gap;
             }
@@ -1065,7 +704,7 @@ pub fn gerar_card_svg(
 
         let mut badge_right_x = card_width - 50;
 
-        if let Some(rima_val) = &v.rima {
+        if let Some(rima_val) = &v.rima.as_ref().map(|r| &r.letra) {
             let rima_info = obter_info_rima_verso(*v_num);
             let tem_ico = rima_info
                 .as_ref()
@@ -1120,7 +759,8 @@ pub fn gerar_card_svg(
             mx, my, meter_width, theme.badge_bg, theme.badge_border
         ));
         let num_txt = format!("{}", v.total_metricas);
-        let metro_ico_id = mapear_id_glifo_metro(&v.classificacao);
+        let metro_ico_id =
+            glifo_metro_codigo(v.metro.as_ref().map(|m| m.codigo.as_str()).unwrap_or(""));
         svg.push_str(&format!(
             "<text x=\"{}\" y=\"{}\" class=\"badge-txt\" font-weight=\"600\" fill=\"{}\" text-anchor=\"start\">{}</text>\n",
             mx + 10,
@@ -1142,47 +782,33 @@ pub fn gerar_card_svg(
     // 1. Mini-legenda contextual dos ícones métricos utilizados
     let mut icones_unicos: Vec<(String, String)> = Vec::new();
     for (_, v) in &versos_selecionados {
-        if !icones_unicos
-            .iter()
-            .any(|(_, nome)| nome == &v.classificacao)
-        {
-            let ico_id = mapear_id_glifo_metro(&v.classificacao).to_string();
-            icones_unicos.push((ico_id, v.classificacao.clone()));
+        let rotulo = v
+            .metro
+            .as_ref()
+            .map(|m| m.rotulo.clone())
+            .unwrap_or_else(|| "Forma Livre".to_string());
+        if !icones_unicos.iter().any(|(_, nome)| nome == &rotulo) {
+            let ico_id =
+                glifo_metro_codigo(v.metro.as_ref().map(|m| m.codigo.as_str()).unwrap_or(""))
+                    .to_string();
+            icones_unicos.push((ico_id, rotulo));
         }
     }
 
-    // 2. Tipos de rima presentes nos versos selecionados
-    let mut tipos_rima_unicos: Vec<&str> = Vec::new();
+    // 2. Tipos de rima presentes nos versos selecionados, pelo
+    // código/grau do contrato (rótulo já traz o grau quando provável).
+    let mut itens_legenda_rima: Vec<(&'static str, &'static str)> = Vec::new();
     let mut tem_cliche_no_card = false;
     for (v_num, v) in &versos_selecionados {
         if v.rima.is_some() {
-            if let Some((_ico, tag, cliche)) = obter_info_rima_verso(*v_num) {
-                if !tag.is_empty() && !tipos_rima_unicos.contains(&tag) {
-                    tipos_rima_unicos.push(tag);
+            if let Some((ico, tag, cliche)) = obter_info_rima_verso(*v_num) {
+                if !ico.is_empty() && !itens_legenda_rima.iter().any(|(_, t)| t == &tag) {
+                    itens_legenda_rima.push((ico, tag));
                 }
                 if cliche {
                     tem_cliche_no_card = true;
                 }
             }
-        }
-    }
-
-    let mut itens_legenda_rima: Vec<(&'static str, &'static str)> = Vec::new();
-    for q in tipos_rima_unicos {
-        let item = match q {
-            "Rica" => ("#ico-rima-rica", "Rima Rica"),
-            "Pobre" => ("#ico-rima-pobre", "Rima Pobre"),
-            "Toante" => ("#ico-rima-toante", "Rima Toante"),
-            "Preciosa" => ("#ico-rima-preciosa", "Rima Preciosa"),
-            "Rara" => ("#ico-rima-rara", "Rima Rara"),
-            "Indeterminada" => (
-                "#ico-rima-indeterminada",
-                "Rima Indeterminada (pelo motor automático)",
-            ),
-            _ => ("", ""),
-        };
-        if !item.0.is_empty() {
-            itens_legenda_rima.push(item);
         }
     }
 
@@ -1270,19 +896,27 @@ pub fn gerar_card_svg(
 
     // 3. Critérios métricos aplicados
     current_y += 18;
+    // Critérios e proveniência vêm da config efetiva e das versões
+    // da resposta do contrato, não dos toggles crus da tela.
+    let cfg = &analise.config;
     let mut criterios = Vec::new();
-    if castilho {
+    if cfg.contagem_castilho {
         criterios.push("Regra de Castilho (átonas finais descartadas)");
     } else {
         criterios.push("Contagem Integral");
     }
-    if pontuacao {
+    if cfg.elidir_pontuacao {
         criterios.push("Cesura na Pontuação");
     }
-    if dierese {
+    if cfg.dierese_crescente {
         criterios.push("Diérese Crescente");
     }
-    let criterios_txt = format!("Critérios: {}", criterios.join("  •  "));
+    let criterios_txt = format!(
+        "Critérios: {}  •  joaju-lirica {}  •  schema {}",
+        criterios.join("  •  "),
+        analise.engine_version,
+        analise.schema_version
+    );
     svg.push_str(&format!(
         "<text x=\"54\" y=\"{}\" class=\"criteria-txt\">{}</text>\n",
         current_y,
@@ -1291,10 +925,14 @@ pub fn gerar_card_svg(
 
     // 4. Rodapé final
     current_y += 20;
-    let diag_label = if let Some(f) = &analise.forma_poetica {
+    let diag_label = if let Some(f) = &analise.forma {
         format!("{} ({}%)", f.nome, f.confianca_percentual)
     } else if let Some((_, primeiro)) = versos_selecionados.first() {
-        primeiro.classificacao.clone()
+        primeiro
+            .metro
+            .as_ref()
+            .map(|m| m.rotulo.clone())
+            .unwrap_or_else(|| "Forma Livre".to_string())
     } else {
         "Forma Livre".to_string()
     };
@@ -1315,12 +953,11 @@ pub fn gerar_card_svg(
 }
 
 /// Gera um documento Typst editorial completo e pronto para compilação.
+/// A análise vem do contrato do joaju-lirica com a configuração
+/// canônica; o cabeçalho registra a proveniência (motor, schema e
+/// config efetiva) da exportação.
 #[wasm_bindgen]
 pub fn exportar_documento_typst(texto: &str, titulo: &str, autor: &str) -> String {
-    let config = PoemaConfig::default();
-    let poema = escandir_poema(texto, false, false, false, true);
-    let typst_body = render_typst(&config, &poema);
-
     let tit = if titulo.trim().is_empty() {
         "Sem Título".to_string()
     } else {
@@ -1333,9 +970,41 @@ pub fn exportar_documento_typst(texto: &str, titulo: &str, autor: &str) -> Strin
         autor.trim().to_string()
     };
 
+    let entrada = AnaliseInput {
+        texto: sanitizar_texto_escansao(texto),
+        titulo: Some(tit.clone()),
+        autor: Some(aut.clone()),
+        config: AnaliseConfig::default(),
+        overrides: Vec::new(),
+    };
+    let (typst_body, proveniencia) = match analisar_entrada(&entrada) {
+        Ok(analise) => {
+            let cfg = &analise.config;
+            let proveniencia = format!(
+                "// Motor: joaju-lirica {} • schema {} • config: elidir_pontuacao={}, dierese_crescente={}, contagem_castilho={}, analisar_rima={}",
+                analise.engine_version,
+                analise.schema_version,
+                cfg.elidir_pontuacao,
+                cfg.dierese_crescente,
+                cfg.contagem_castilho,
+                cfg.analisar_rima
+            );
+            (render_typst_contrato(&analise), proveniencia)
+        }
+        Err(_) => (
+            String::new(),
+            format!(
+                "// Motor: joaju-lirica {} • schema {}",
+                joaju_lirica::VERSION,
+                SCHEMA_VERSION
+            ),
+        ),
+    };
+
     format!(
         r#"// Documento gerado pelo Lírica (https://lirica.2lp.in)
 // Laboratório de Escansão e Métrica Poética
+{proveniencia}
 
 #set page(
   paper: "a4",
@@ -1443,8 +1112,21 @@ pub fn carregar_exemplos() -> String {
     serde_json::to_string(&exemplos).unwrap_or_else(|_| "[]".to_string())
 }
 
-/// Returns the engine version.
+/// Returns the lirica (interface) version.
 #[wasm_bindgen]
 pub fn versao() -> String {
     include_str!("../VERSION").trim().to_string()
+}
+
+/// Returns the joaju-lirica engine version (`engine_version` do
+/// contrato), para proveniência em rascunhos e exportações.
+#[wasm_bindgen]
+pub fn versao_motor() -> String {
+    joaju_lirica::VERSION.to_string()
+}
+
+/// Returns the supported JSON contract schema version.
+#[wasm_bindgen]
+pub fn versao_schema() -> String {
+    SCHEMA_VERSION.to_string()
 }
