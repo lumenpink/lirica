@@ -22,6 +22,14 @@ jobs:
           rustc --version
           rustup target list --installed
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run JavaScript Tests
+        run: node --test tests/drafts.test.mjs tests/verse_sync.test.mjs
+
       - name: Run Tests
         run: cargo test --all-targets
 

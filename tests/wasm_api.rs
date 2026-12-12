@@ -681,102 +681,76 @@ fn test_mobile_touch_css_spec() {
 
 #[test]
 fn test_localstorage_draft_persistence_spec() {
+    // Ticket #52: a lógica de rascunhos mora em site/drafts.js (pura e
+    // testada em Node); app.js é apresentação sobre a loja.
     let js = std::fs::read_to_string("site/app.js").expect("site/app.js deve existir");
+    let drafts = std::fs::read_to_string("site/drafts.js").expect("site/drafts.js deve existir");
+    let exemplo = std::fs::read_to_string("site/exemplo-padrao.js")
+        .expect("site/exemplo-padrao.js deve existir");
+    let html = std::fs::read_to_string("site/index.html").expect("site/index.html deve existir");
 
-    // 1. Chave canônica de persistência do rascunho
+    // 1. Chaves canônicas na loja, incluindo marcador de "já esteve aqui"
     assert!(
-        js.contains("lirica_draft_poem"),
-        "app.js deve declarar e utilizar a chave canônica 'lirica_draft_poem'"
-    );
-
-    // 2. Debounce para salvamento contínuo durante a digitação
-    assert!(
-        js.contains("agendarSalvamentoRascunho") || (js.contains("debounce") && js.contains("400")),
-        "app.js deve implementar rotina de debounce (400ms) para salvamento do rascunho"
-    );
-
-    // 3. Tratamento defensivo try/catch para navegação anônima e quota
-    assert!(
-        js.contains("localStorage.setItem") && js.contains("catch"),
-        "Chamadas a localStorage devem conter tratamento defensivo try/catch"
+        drafts.contains("lirica_draft_poem")
+            && drafts.contains("lirica_drafts_v1")
+            && drafts.contains("lirica_ja_esteve_aqui_v1"),
+        "drafts.js deve declarar as chaves canônicas e o marcador pós-exclusão"
     );
 
-    // 4. Restauração do rascunho salvo na inicialização
+    // 2. Debounce de salvamento e snapshot em pausa longa
     assert!(
-        js.contains("localStorage.getItem")
-            && (js.contains("recuperarRascunho") || js.contains("lirica_draft_poem")),
-        "app.js deve recuperar o rascunho salvo do localStorage na inicialização"
+        js.contains("STORAGE_DEBOUNCE_MS = 400") && js.contains("clearTimeout"),
+        "app.js deve implementar debounce de 400ms com cancelamento de timers"
+    );
+    assert!(
+        js.contains("SNAPSHOT_PAUSA_MS") && js.contains("agendarSnapshotPausaLonga"),
+        "app.js deve registrar snapshot automático em pausa longa de edição"
     );
 
-    // 5. Limpeza do rascunho ao resetar laboratório
+    // 3. Tratamento defensivo: blob corrompido não é sobrescrito
     assert!(
-        js.contains("localStorage.removeItem") || js.contains("limparRascunho"),
-        "app.js deve remover o rascunho persistido ao acionar limparLaboratorio"
+        drafts.contains("corrompido")
+            && drafts.contains("protegido")
+            && js.contains("aviso-armazenamento"),
+        "Blob corrompido deve entrar em modo protegido com aviso visível, sem sobrescrita"
     );
 
-    // 6. Prevenção de perda de dados nos eventos de saída/troca de aba
+    // 4. Bootstrap: exemplo só com armazenamento vazio, sem sorteio
     assert!(
-        js.contains("beforeunload") && js.contains("visibilitychange"),
-        "app.js deve monitorar beforeunload e visibilitychange para flush imediato do rascunho pendente"
+        js.contains("boot.acao === 'exemplo'") && js.contains("EXEMPLO_PADRAO"),
+        "Bootstrap deve apresentar o exemplo padrão só com armazenamento vazio"
+    );
+    assert!(
+        !js.contains("sortearExemploAleatorio") && !js.contains("Math.random() * exemplos.length"),
+        "Sorteio aleatório de exemplo no bootstrap deve ter sido removido (Ticket #52)"
+    );
+    assert!(
+        exemplo.contains("Luís de Camões") && exemplo.contains("Domínio público"),
+        "Exemplo padrão provisório deve ser soneto em domínio público, isolado num único lugar"
     );
 
-    // 7. Fortificação anti-mutante: debounce com cancelamento e constante de 400ms
+    // 5. Limpar arquiva e oferece desfazer; indicador de salvamento visível
     assert!(
-        js.contains("STORAGE_DEBOUNCE_MS = 400") || js.contains("400"),
-        "Constante de debounce deve ser configurada para 400ms"
+        js.contains("loja.limpar") && js.contains("mostrarToastDesfazer"),
+        "limparLaboratorio deve arquivar o poema atual e oferecer desfazer"
     );
     assert!(
-        js.contains("clearTimeout"),
-        "Rotina de debounce e limpeza deve invocar clearTimeout para anular timers órfãos"
-    );
-
-    // 8. Fortificação anti-mutante: proteção contra rascunho em background no mobile
-    assert!(
-        js.contains("visibilityState === 'hidden'") || js.contains("hidden"),
-        "Listener de visibilitychange deve detectar estado hidden para salvar dados no mobile"
+        html.contains("id=\"indicador-salvamento\"") && html.contains("id=\"toast-desfazer\""),
+        "index.html deve prover indicador de salvo/não salvo e toast de desfazer"
     );
 
-    // 9. Precedência estrita: exemplos não devem sobrescrever rascunho recuperado
+    // 6. Flush em saída/troca de aba
     assert!(
-        js.contains("rascunhoSalvo === null"),
-        "Carga de exemplos no bootstrap deve ser condicionada a rascunhoSalvo === null"
+        js.contains("beforeunload")
+            && js.contains("visibilitychange")
+            && js.contains("visibilityState === 'hidden'"),
+        "app.js deve monitorar beforeunload e visibilitychange para flush do rascunho"
     );
 
-    // 10. Sorteio aleatório de exemplos no bootstrap sem rascunho
+    // 7. Cancelamento no Enter para evitar concorrência com re-render síncrono
     assert!(
-        js.contains("Math.random()") && js.contains("exemplos.length"),
-        "Bootstrap sem rascunho salvo deve sortear aleatoriamente um poema da biblioteca de exemplos"
-    );
-
-    // 11. Fortificação anti-mutante: função desacoplada de sorteio com guarda de array
-    assert!(
-        js.contains("function sortearExemploAleatorio"),
-        "app.js deve declarar a função canônica sortearExemploAleatorio"
-    );
-    assert!(
-        !js.contains("verses = defaultEx.texto.split"),
-        "Sobrescrita incondicional de Camões deve ser eliminada de app.js"
-    );
-
-    // 12. Dirty state: carregarPoema não deve salvar rascunho de forma passiva
-    let fn_carregar_poema = js
-        .split("function carregarPoema")
-        .nth(1)
-        .and_then(|s| s.split('}').next())
-        .unwrap_or("");
-    assert!(
-        !fn_carregar_poema.contains("salvarRascunho"),
-        "carregarPoema não deve salvar no localStorage para não poluir o rascunho passivamente"
-    );
-
-    // 13. Fortificação anti-mutante: controle explícito por flag isDirty
-    assert!(
-        js.contains("let isDirty = false") || js.contains("isDirty = true"),
-        "app.js deve gerenciar a flag de estado dirty (isDirty) para persistência seletiva"
-    );
-    assert!(
-        js.contains("isDirty = false") && fn_carregar_poema.contains("isDirty = false"),
-        "carregarPoema deve marcar isDirty = false ao visualizar exemplos em memória"
+        js.contains("if (debounceUpdateRowTimer) {") && js.contains("e.key === 'Enter'"),
+        "Pressionar Enter deve limpar timer pendente de debounce antes da quebra de linha"
     );
 }
 
@@ -1878,88 +1852,92 @@ fn test_debounce_tolerancia_digitacao_versos_spec() {
 fn test_multiplos_rascunhos_locais_spec() {
     let html = std::fs::read_to_string("site/index.html").expect("site/index.html deve existir");
     let js = std::fs::read_to_string("site/app.js").expect("site/app.js deve existir");
+    let drafts = std::fs::read_to_string("site/drafts.js").expect("site/drafts.js deve existir");
     let css = std::fs::read_to_string("site/style.css").expect("site/style.css deve existir");
+    let ci = std::fs::read_to_string(".forgejo/workflows/ci.yaml").expect("CI deve existir");
 
     // 1. Elementos essenciais de UI no index.html
     assert!(
-        html.contains("id=\"btn-abrir-rascunhos\""),
-        "index.html deve conter botão #btn-abrir-rascunhos no cabeçalho"
-    );
-    assert!(
-        html.contains("id=\"drafts-count-badge\""),
-        "index.html deve conter badge #drafts-count-badge com contador de rascunhos"
-    );
-    assert!(
-        html.contains("id=\"modal-rascunhos\"") && html.contains("role=\"dialog\""),
-        "index.html deve declarar o modal #modal-rascunhos com acessibilidade semântica"
-    );
-    assert!(
-        html.contains("id=\"btn-novo-rascunho\"")
+        html.contains("id=\"btn-abrir-rascunhos\"")
+            && html.contains("id=\"drafts-count-badge\"")
+            && html.contains("id=\"modal-rascunhos\"")
+            && html.contains("id=\"btn-novo-rascunho\"")
             && html.contains("id=\"btn-exportar-rascunhos-json\"")
             && html.contains("id=\"btn-importar-rascunhos-json\"")
             && html.contains("id=\"lista-rascunhos\""),
-        "Modal de rascunhos deve prover controles para novo rascunho, exportar/importar JSON e container de lista"
-    );
-
-    // 2. Chaves canônicas e lógica de migração no app.js
-    assert!(
-        js.contains("lirica_drafts_v1") && js.contains("lirica_active_draft_id"),
-        "app.js deve gerenciar a coleção 'lirica_drafts_v1' e ponteiro de rascunho ativo 'lirica_active_draft_id'"
+        "Modal de rascunhos deve prover controles completos e container de lista"
     );
     assert!(
-        js.contains("lirica_draft_poem"),
-        "app.js deve preservar suporte e migração transparente a partir de lirica_draft_poem"
+        html.contains("id=\"modal-historico\"")
+            && html.contains("id=\"lista-historico\"")
+            && html.contains("id=\"btn-guardar-versao\""),
+        "Histórico de versões com diff e botão de guardar versão devem existir (Ticket #52)"
     );
 
-    // 3. Operações CRUD de rascunhos no app.js
+    // 2. Chaves, migração e versionamento na loja pura
+    assert!(
+        drafts.contains("lirica_drafts_v1")
+            && drafts.contains("lirica_active_draft_id")
+            && drafts.contains("lirica_draft_poem")
+            && drafts.contains("LIMITE_VERSOES_AUTOMATICAS = 50")
+            && drafts.contains("restaurarVersao")
+            && drafts.contains("diffVersos"),
+        "drafts.js deve gerenciar coleção, migração legada, retenção de 50 automáticas e restauração"
+    );
+
+    // 3. Operações na camada de apresentação
     assert!(
         js.contains("criarNovoRascunho")
             && js.contains("carregarRascunhoPorId")
             && js.contains("duplicarRascunho")
-            && js.contains("excluirRascunho"),
-        "app.js deve implementar operações de criar, carregar, duplicar e excluir rascunhos"
+            && js.contains("excluirRascunho")
+            && js.contains("guardarVersaoManual")
+            && js.contains("abrirHistorico"),
+        "app.js deve implementar CRUD de rascunhos, versão manual e histórico"
     );
 
-    // 4. Importação e Exportação JSON com validação de schema
+    // 4. Backup JSON com histórico e schema validado
     assert!(
-        js.contains("lirica-drafts-v1")
+        drafts.contains("lirica-drafts-v1")
             && js.contains("exportarRascunhosJSON")
             && js.contains("importarRascunhosJSON"),
-        "app.js deve validar e suportar o schema 'lirica-drafts-v1' em exportarRascunhosJSON e importarRascunhosJSON"
+        "Backup JSON deve validar schema lirica-drafts-v1 e incluir o histórico"
     );
 
-    // 5. Estilização no CSS
+    // 5. Estilização
     assert!(
         css.contains(".modal-drafts-container")
             && css.contains(".draft-item")
             && css.contains(".drafts-badge")
-            && css.contains(".btn-draft-action"),
-        "style.css deve prover estilização para o modal, itens de rascunho, badge e botões de ação"
+            && css.contains(".historico-diff")
+            && css.contains(".toast-desfazer"),
+        "style.css deve prover modal, itens, badge, diff de histórico e toast"
     );
 
-    // 6. Anti-mutante: auto-cura de exclusão total (cria novo rascunho ao esvaziar)
+    // 6. Excluir o último rascunho não ressuscita exemplo nem cria branco
+    // automático: coleção vazia + marcador (decisão do Ticket #52).
     assert!(
-        js.contains("drafts.length === 0") && js.contains("titulo: 'Novo Poema'"),
-        "excluirRascunho deve inicializar automaticamente um novo rascunho ao excluir o último"
+        drafts.contains("jaEsteveAqui") && !js.contains("auto-cura"),
+        "Exclusão total deve deixar marcador, sem exemplo de volta"
     );
 
-    // 7. Anti-mutante: mitigação de colisão de ID na importação
+    // 7. Colisão de ID na importação gera identificador novo
     assert!(
-        js.contains("colidiu") && js.contains("draft_imp_"),
-        "importarRascunhosJSON deve detectar colisões de ID e gerar novos identificadores únicos"
+        drafts.contains("draft_imp"),
+        "importarBackup deve detectar colisões de ID e gerar novos identificadores"
     );
 
-    // 8. Anti-mutante: fechamento semântico no Escape
+    // 8. Escape fecha modais; badge sincroniza
     assert!(
         js.contains("modalRascunhos && !modalRascunhos.hidden")
-            && js.contains("fecharModalRascunhos()"),
-        "Listener global de Escape deve fechar o modal de rascunhos quando ativo"
+            && js.contains("atualizarBadgeContadorRascunhos()"),
+        "Escape deve fechar o modal e o badge deve sincronizar nas mutações"
     );
 
-    // 9. Anti-mutante: sincronização do badge numérico no bootstrap
+    // 9. Testes JS executáveis rodando no CI (Ticket #52)
     assert!(
-        js.contains("atualizarBadgeContadorRascunhos()"),
-        "app.js deve atualizar o badge contador de rascunhos no bootstrap e nas mutações"
+        ci.contains("node --test") && ci.contains("tests/drafts.test.mjs"),
+        "CI deve rodar os testes JS de rascunhos e verse-sync"
     );
 }
 

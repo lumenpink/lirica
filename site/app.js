@@ -6,308 +6,274 @@ import init, {
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
 import { mapVersesToParsed } from './verse-sync.js?v=0.1.8';
+import { LojaRascunhos, diffVersos } from './drafts.js?v=0.1.8';
+import { EXEMPLO_PADRAO } from './exemplo-padrao.js?v=0.1.8';
 
-// Persistência em LocalStorage e Gerenciador de Rascunhos (Ticket #20, #23, #34)
-const STORAGE_KEY = 'lirica_draft_poem';
-const STORAGE_DRAFTS_KEY = 'lirica_drafts_v1';
-const STORAGE_ACTIVE_ID_KEY = 'lirica_active_draft_id';
+// Persistência, rascunhos e versionamento (Ticket #52).
+// Toda a lógica mora em drafts.js (pura e testada); aqui é apresentação.
+const loja = new LojaRascunhos(localStorage);
 const STORAGE_DEBOUNCE_MS = 400;
+const SNAPSHOT_PAUSA_MS = 45000;
 let saveTimer = null;
+let snapshotTimer = null;
 let isDirty = false;
+let versaoMotorAtual = 'desconhecida';
+let historicoRascunhoId = null;
+let toastTimer = null;
 
-function obterRascunhos() {
-  try {
-    const raw = localStorage.getItem(STORAGE_DRAFTS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch (err) {
-    console.warn('Falha ao ler coleção lirica_drafts_v1:', err);
-  }
-
-  // Migração transparente a partir de lirica_draft_poem legado (Ticket #34)
-  try {
-    const legado = localStorage.getItem(STORAGE_KEY);
-    if (typeof legado === 'string' && legado.trim().length > 0) {
-      const meta = extrairMetadadosMarkdown(legado.split('\n'));
-      const draftMigrado = {
-        id: 'draft_legado_' + Date.now(),
-        titulo: meta.titulo || 'Rascunho Inicial',
-        autor: meta.autor || '',
-        texto: legado,
-        atualizadoEm: new Date().toISOString(),
-      };
-      const inicial = [draftMigrado];
-      localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(inicial));
-      localStorage.setItem(STORAGE_ACTIVE_ID_KEY, draftMigrado.id);
-      return inicial;
-    }
-  } catch (err) {
-    console.warn('Falha na migração do rascunho legado:', err);
-  }
-
-  return [];
+function capturarConfiguracao() {
+  const el = (id) => document.getElementById(id);
+  return {
+    modo: el('select-modo') ? el('select-modo').value : 'visual',
+    castilho: el('chk-castilho') ? el('chk-castilho').checked : true,
+    pontuacao: el('chk-pontuacao') ? el('chk-pontuacao').checked : true,
+    dierese: el('chk-dierese') ? el('chk-dierese').checked : false,
+    rima: el('chk-rima') ? el('chk-rima').checked : true,
+  };
 }
 
-function salvarRascunhosColecao(drafts) {
-  try {
-    localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
-    atualizarBadgeContadorRascunhos();
-  } catch (err) {
-    console.warn('Falha ao persistir coleção lirica_drafts_v1:', err);
+function aplicarConfiguracao(config) {
+  if (!config) return;
+  const el = (id) => document.getElementById(id);
+  if (config.modo && el('select-modo')) el('select-modo').value = config.modo;
+  if (typeof config.castilho === 'boolean' && el('chk-castilho')) el('chk-castilho').checked = config.castilho;
+  if (typeof config.pontuacao === 'boolean' && el('chk-pontuacao')) el('chk-pontuacao').checked = config.pontuacao;
+  if (typeof config.dierese === 'boolean' && el('chk-dierese')) el('chk-dierese').checked = config.dierese;
+  if (typeof config.rima === 'boolean' && el('chk-rima')) el('chk-rima').checked = config.rima;
+}
+
+function estadoAtualDaTela() {
+  return {
+    titulo: inputTitulo ? inputTitulo.value.trim() : '',
+    autor: inputAutor ? inputAutor.value.trim() : '',
+    texto: getFullText(),
+    configuracao: capturarConfiguracao(),
+    versaoMotor: versaoMotorAtual,
+  };
+}
+
+function atualizarIndicadorSalvamento(estado) {
+  const indicador = document.getElementById('indicador-salvamento');
+  if (!indicador) return;
+  const textos = {
+    salvo: 'Salvo neste navegador',
+    editando: 'Editando…',
+    erro: 'Não salvo: armazenamento cheio. Exporte um backup.',
+    protegido: 'Não salvo: dados locais corrompidos, nada foi sobrescrito.',
+  };
+  indicador.textContent = textos[estado] || textos.salvo;
+  indicador.dataset.estado = estado;
+}
+
+function indicadorConformeLoja() {
+  if (loja.protegido) atualizarIndicadorSalvamento('protegido');
+  else if (loja.erro === 'quota') atualizarIndicadorSalvamento('erro');
+  else atualizarIndicadorSalvamento(isDirty ? 'editando' : 'salvo');
+}
+
+function mostrarAvisoArmazenamento() {
+  const aviso = document.getElementById('aviso-armazenamento');
+  if (!aviso) return;
+  const texto = document.getElementById('aviso-armazenamento-texto');
+  const btnBruto = document.getElementById('btn-aviso-baixar-bruto');
+  const btnDescartar = document.getElementById('btn-aviso-descartar');
+  const btnBackup = document.getElementById('btn-aviso-exportar-backup');
+  if (!loja.erro) {
+    aviso.hidden = true;
+    return;
   }
+  aviso.hidden = false;
+  if (loja.erro === 'quota') {
+    texto.textContent =
+      'O armazenamento local encheu e o salvamento automático de versões parou. ' +
+      'Nenhuma versão manual foi apagada. Exporte um backup JSON para liberar espaço com segurança.';
+    btnBruto.hidden = true;
+    btnDescartar.hidden = true;
+    btnBackup.hidden = false;
+  } else {
+    texto.textContent =
+      'Os rascunhos salvos neste navegador estão corrompidos ou ilegíveis. ' +
+      'Nada foi sobrescrito: baixe os dados brutos para tentar recuperar, ou descarte para recomeçar. ' +
+      'Enquanto isso, o que você escrever fica só nesta tela.';
+    btnBruto.hidden = false;
+    btnDescartar.hidden = false;
+    btnBackup.hidden = true;
+  }
+  indicadorConformeLoja();
+}
+
+function mostrarToastDesfazer(mensagem, acaoDesfazer) {
+  const toast = document.getElementById('toast-desfazer');
+  if (!toast) return;
+  const texto = document.getElementById('toast-desfazer-texto');
+  const btn = document.getElementById('btn-toast-desfazer');
+  texto.textContent = mensagem;
+  toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 12000);
+  btn.onclick = () => {
+    toast.hidden = true;
+    if (toastTimer) clearTimeout(toastTimer);
+    acaoDesfazer();
+  };
+}
+
+function obterRascunhos() {
+  return loja.rascunhos;
 }
 
 function obterRascunhoAtivoId() {
-  try {
-    const id = localStorage.getItem(STORAGE_ACTIVE_ID_KEY);
-    const drafts = obterRascunhos();
-    if (drafts.some((d) => d.id === id)) return id;
-    if (drafts.length > 0) return drafts[0].id;
-  } catch (err) {
-    console.warn('Falha ao obter rascunho ativo ID:', err);
-  }
-  return null;
-}
-
-function definirRascunhoAtivoId(id) {
-  try {
-    localStorage.setItem(STORAGE_ACTIVE_ID_KEY, id);
-  } catch (err) {
-    console.warn('Falha ao salvar rascunho ativo ID:', err);
-  }
+  return loja.ativoId;
 }
 
 function atualizarBadgeContadorRascunhos() {
   const badge = document.getElementById('drafts-count-badge');
   if (!badge) return;
-  const count = obterRascunhos().length;
+  const count = loja.rascunhos.length;
   badge.textContent = `${count}`;
   badge.style.display = count > 0 ? 'inline-flex' : 'none';
 }
 
+function agendarSnapshotPausaLonga() {
+  if (snapshotTimer) clearTimeout(snapshotTimer);
+  snapshotTimer = setTimeout(() => {
+    snapshotTimer = null;
+    if (!loja.ativo()) return;
+    loja.guardarVersao(loja.ativoId, { ...estadoAtualDaTela(), origem: 'autosave' });
+    mostrarAvisoArmazenamento();
+    indicadorConformeLoja();
+  }, SNAPSHOT_PAUSA_MS);
+}
+
 function salvarRascunhoImediato(texto = null) {
-  isDirty = true;
-  try {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    const conteudo = typeof texto === 'string' ? texto : getFullText();
-    // 1. Manter chave legada para retrocompatibilidade
-    localStorage.setItem(STORAGE_KEY, conteudo);
-
-    // 2. Sincronizar na coleção de múltiplos rascunhos (Ticket #34)
-    let drafts = obterRascunhos();
-    let activeId = obterRascunhoAtivoId();
-    const meta = extrairMetadadosMarkdown(conteudo.split('\n'));
-    const tit = meta.titulo || (meta.verses[0] && meta.verses[0].trim() ? meta.verses[0].trim().slice(0, 40) : 'Rascunho sem título');
-    const aut = meta.autor || '';
-
-    let idx = drafts.findIndex((d) => d.id === activeId);
-    if (idx >= 0) {
-      drafts[idx].titulo = tit;
-      drafts[idx].autor = aut;
-      drafts[idx].texto = conteudo;
-      drafts[idx].atualizadoEm = new Date().toISOString();
-    } else {
-      const novoId = 'draft_' + Date.now();
-      drafts.unshift({
-        id: novoId,
-        titulo: tit,
-        autor: aut,
-        texto: conteudo,
-        atualizadoEm: new Date().toISOString(),
-      });
-      definirRascunhoAtivoId(novoId);
-    }
-    salvarRascunhosColecao(drafts);
-  } catch (err) {
-    console.warn('Falha ao persistir rascunho no localStorage:', err);
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
   }
+  let estado = estadoAtualDaTela();
+  if (typeof texto === 'string') {
+    const meta = extrairMetadadosMarkdown(texto.split('\n'));
+    estado = { ...estado, titulo: meta.titulo || estado.titulo, autor: meta.autor || estado.autor, texto };
+  }
+  const { persistido } = loja.salvarAtual(estado);
+  isDirty = !persistido;
+  atualizarBadgeContadorRascunhos();
+  mostrarAvisoArmazenamento();
+  indicadorConformeLoja();
+  agendarSnapshotPausaLonga();
 }
 
 function agendarSalvamentoRascunho(texto = null) {
+  isDirty = true;
+  atualizarIndicadorSalvamento(loja.protegido ? 'protegido' : 'editando');
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    salvarRascunhoImediato(texto);
-  }, STORAGE_DEBOUNCE_MS);
+  saveTimer = setTimeout(() => salvarRascunhoImediato(texto), STORAGE_DEBOUNCE_MS);
+  agendarSnapshotPausaLonga();
 }
 
 function flushRascunhoPendente() {
-  if (saveTimer && isDirty) {
+  if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
     salvarRascunhoImediato();
   }
-}
-
-function recuperarRascunho() {
-  try {
-    const drafts = obterRascunhos();
-    const activeId = obterRascunhoAtivoId();
-    const active = drafts.find((d) => d.id === activeId);
-    if (active && typeof active.texto === 'string' && active.texto.trim().length > 0) {
-      return active.texto;
-    }
-
-    const salvo = localStorage.getItem(STORAGE_KEY);
-    return typeof salvo === 'string' && salvo.trim().length > 0 ? salvo : null;
-  } catch (err) {
-    console.warn('Falha ao ler rascunho do localStorage:', err);
-    return null;
+  // Snapshot ao sair/trocar de aba, deduplicado por hash na loja.
+  if (loja.ativo()) {
+    loja.guardarVersao(loja.ativoId, { ...estadoAtualDaTela(), origem: 'autosave' });
   }
 }
 
-function limparRascunho() {
-  try {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    localStorage.removeItem(STORAGE_KEY);
-  } catch (err) {
-    console.warn('Falha ao remover rascunho do localStorage:', err);
+function aplicarRascunhoNaTela(rascunho, renderizar = true) {
+  if (!rascunho) {
+    if (inputTitulo) inputTitulo.value = '';
+    if (inputAutor) inputAutor.value = '';
+    verses = [''];
+    if (rawTextarea) rawTextarea.value = '';
+  } else {
+    const meta = extrairMetadadosMarkdown((rascunho.texto || '').split('\n'));
+    if (inputTitulo) inputTitulo.value = meta.titulo || rascunho.titulo || '';
+    if (inputAutor) inputAutor.value = meta.autor || rascunho.autor || '';
+    verses = meta.verses && meta.verses.length > 0 ? meta.verses : [''];
+    if (rawTextarea) rawTextarea.value = getFullText();
+    aplicarConfiguracao(rascunho.configuracao);
+  }
+  isDirty = false;
+  atualizarBadgeContadorRascunhos();
+  mostrarAvisoArmazenamento();
+  indicadorConformeLoja();
+  if (renderizar) {
+    renderWorkspace();
+    focusVerse(0);
   }
 }
 
-function criarNovoRascunho(titulo = 'Novo Poema', autor = '', texto = '') {
-  flushRascunhoPendente();
-  const novoId = 'draft_' + Date.now();
-  const drafts = obterRascunhos();
-  const novoDraft = {
-    id: novoId,
-    titulo: titulo || 'Novo Poema',
-    autor: autor || '',
-    texto: texto || '',
-    atualizadoEm: new Date().toISOString(),
-  };
-  drafts.unshift(novoDraft);
-  salvarRascunhosColecao(drafts);
-  definirRascunhoAtivoId(novoId);
-  carregarRascunhoPorId(novoId);
+function criarNovoRascunho() {
+  const novo = loja.criarRascunho({
+    titulo: 'Novo Poema',
+    autor: '',
+    texto: '',
+    configuracao: capturarConfiguracao(),
+    atual: estadoAtualDaTela(),
+  });
+  aplicarRascunhoNaTela(novo);
   renderizarListaRascunhos();
 }
 
 function carregarRascunhoPorId(id) {
-  flushRascunhoPendente();
-  const drafts = obterRascunhos();
-  const draft = drafts.find((d) => d.id === id);
-  if (!draft) return;
-
-  definirRascunhoAtivoId(id);
-  const meta = extrairMetadadosMarkdown((draft.texto || '').split('\n'));
-  if (inputTitulo) inputTitulo.value = meta.titulo || draft.titulo || '';
-  if (inputAutor) inputAutor.value = meta.autor || draft.autor || '';
-  verses = meta.verses && meta.verses.length > 0 ? meta.verses : [''];
-  if (rawTextarea) rawTextarea.value = getFullText();
-  isDirty = false;
-  try {
-    localStorage.setItem(STORAGE_KEY, draft.texto || '');
-  } catch (err) {
-    console.warn('Falha ao sincronizar chave legada:', err);
-  }
-
-  renderWorkspace();
-  focusVerse(0);
+  const destino = loja.abrir(id, estadoAtualDaTela());
+  if (!destino) return;
+  aplicarRascunhoNaTela(destino);
   renderizarListaRascunhos();
 }
 
 function duplicarRascunho(id) {
-  flushRascunhoPendente();
-  const drafts = obterRascunhos();
-  const draft = drafts.find((d) => d.id === id);
-  if (!draft) return;
-
-  const novoId = 'draft_' + Date.now();
-  const copia = {
-    id: novoId,
-    titulo: `${draft.titulo || 'Poema'} (Cópia)`,
-    autor: draft.autor || '',
-    texto: draft.texto || '',
-    atualizadoEm: new Date().toISOString(),
-  };
-  drafts.unshift(copia);
-  salvarRascunhosColecao(drafts);
+  const copia = loja.duplicar(id, estadoAtualDaTela());
+  if (copia) mostrarToastDesfazer(`Rascunho duplicado: "${copia.titulo}".`, () => {
+    loja.excluir(copia.id);
+    renderizarListaRascunhos();
+    atualizarBadgeContadorRascunhos();
+  });
   renderizarListaRascunhos();
+  atualizarBadgeContadorRascunhos();
 }
 
 function renomearRascunho(id, novoTitulo) {
-  if (!novoTitulo || novoTitulo.trim().length === 0) return;
-  const drafts = obterRascunhos();
-  const draft = drafts.find((d) => d.id === id);
-  if (!draft) return;
-
-  draft.titulo = novoTitulo.trim();
-  draft.atualizadoEm = new Date().toISOString();
-
-  const activeId = obterRascunhoAtivoId();
-  if (id === activeId && inputTitulo) {
-    inputTitulo.value = draft.titulo;
-    const conteudo = getFullText();
-    draft.texto = conteudo;
-    try {
-      localStorage.setItem(STORAGE_KEY, conteudo);
-    } catch (err) {
-      console.warn('Falha ao persistir rascunho renomeado:', err);
-    }
+  const rascunho = loja.renomear(id, novoTitulo);
+  if (rascunho && id === loja.ativoId && inputTitulo) {
+    inputTitulo.value = rascunho.titulo;
+    salvarRascunhoImediato();
   }
-
-  salvarRascunhosColecao(drafts);
   renderizarListaRascunhos();
 }
 
 function excluirRascunho(id) {
-  let drafts = obterRascunhos();
-  const draft = drafts.find((d) => d.id === id);
+  const draft = loja.rascunhos.find((d) => d.id === id);
   const confirmMsg = draft
-    ? `Deseja realmente excluir o rascunho "${draft.titulo}"?`
+    ? `Deseja realmente excluir o rascunho "${draft.titulo}" e todo o histórico dele?`
     : 'Deseja realmente excluir este rascunho?';
-
   if (!confirm(confirmMsg)) return;
-
-  drafts = drafts.filter((d) => d.id !== id);
-
-  const activeId = obterRascunhoAtivoId();
-  if (drafts.length === 0) {
-    const novoId = 'draft_' + Date.now();
-    drafts = [
-      {
-        id: novoId,
-        titulo: 'Novo Poema',
-        autor: '',
-        texto: '',
-        atualizadoEm: new Date().toISOString(),
-      },
-    ];
-    definirRascunhoAtivoId(novoId);
-    salvarRascunhosColecao(drafts);
-    carregarRascunhoPorId(novoId);
-  } else if (activeId === id) {
-    const proximoId = drafts[0].id;
-    definirRascunhoAtivoId(proximoId);
-    salvarRascunhosColecao(drafts);
-    carregarRascunhoPorId(proximoId);
-  } else {
-    salvarRascunhosColecao(drafts);
-  }
-
+  // Garante que o texto da tela está salvo antes de qualquer exclusão.
+  if (id !== loja.ativoId) salvarRascunhoImediato();
+  const eraAtivo = id === loja.ativoId;
+  const { removido, proximo } = loja.excluir(id);
+  if (eraAtivo) aplicarRascunhoNaTela(proximo);
   renderizarListaRascunhos();
+  atualizarBadgeContadorRascunhos();
+  if (removido) {
+    mostrarToastDesfazer(`Rascunho "${removido.titulo}" excluído.`, () => {
+      const restaurado = loja.desfazerExcluir(removido);
+      if (restaurado) aplicarRascunhoNaTela(restaurado);
+      renderizarListaRascunhos();
+    });
+  }
 }
 
 function exportarRascunhosJSON() {
   flushRascunhoPendente();
-  const drafts = obterRascunhos();
-  const payload = {
-    schema: 'lirica-drafts-v1',
-    versao: '0.1.0',
-    exportadoEm: new Date().toISOString(),
-    rascunhos: drafts,
-  };
-
-  const jsonStr = JSON.stringify(payload, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const payload = loja.exportarBackup();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -318,34 +284,29 @@ function exportarRascunhosJSON() {
 
 function importarRascunhosJSON(arquivoOuTexto) {
   const processarTexto = (conteudoTexto) => {
+    let data = null;
     try {
-      const data = JSON.parse(conteudoTexto);
-      if (!data || data.schema !== 'lirica-drafts-v1' || !Array.isArray(data.rascunhos)) {
-        alert('Arquivo de backup inválido! O esquema esperado é "lirica-drafts-v1".');
-        return;
-      }
-
-      let existentes = obterRascunhos();
-      let adicionados = 0;
-
-      for (const r of data.rascunhos) {
-        if (!r.id || typeof r.texto !== 'string') continue;
-        const colidiu = existentes.some((e) => e.id === r.id);
-        const novoDraft = {
-          ...r,
-          id: colidiu ? 'draft_imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) : r.id,
-          atualizadoEm: r.atualizadoEm || new Date().toISOString(),
-        };
-        existentes.unshift(novoDraft);
-        adicionados++;
-      }
-
-      salvarRascunhosColecao(existentes);
-      renderizarListaRascunhos();
-      alert(`Importação concluída com sucesso! ${adicionados} rascunho(s) adicionado(s).`);
+      data = JSON.parse(conteudoTexto);
     } catch (err) {
-      console.error('Erro ao importar rascunhos JSON:', err);
       alert('Erro ao processar o arquivo de rascunhos. Verifique se é um JSON válido.');
+      return;
+    }
+    salvarRascunhoImediato();
+    const resultado = loja.importarBackup(data);
+    if (resultado.motivo === 'schema-invalido') {
+      alert('Arquivo de backup inválido! O esquema esperado é "lirica-drafts-v1".');
+      return;
+    }
+    renderizarListaRascunhos();
+    atualizarBadgeContadorRascunhos();
+    mostrarAvisoArmazenamento();
+    if (resultado.persistido) {
+      alert(`Importação concluída com sucesso! ${resultado.adicionados} rascunho(s) adicionado(s), com histórico.`);
+    } else {
+      alert(
+        `${resultado.adicionados} rascunho(s) lido(s), mas o armazenamento local não conseguiu gravar ` +
+          '(cheio ou corrompido). Nada foi anunciado como salvo: exporte um backup e libere espaço.',
+      );
     }
   };
 
@@ -358,26 +319,138 @@ function importarRascunhosJSON(arquivoOuTexto) {
   }
 }
 
+function guardarVersaoManual() {
+  if (!loja.ativo()) {
+    salvarRascunhoImediato();
+    if (!loja.ativo()) {
+      alert('Escreva algo antes de guardar uma versão.');
+      return;
+    }
+  }
+  const nota = prompt('Nota para esta versão (opcional):', '');
+  if (nota === null) return;
+  salvarRascunhoImediato();
+  const resultado = loja.guardarVersao(loja.ativoId, {
+    ...estadoAtualDaTela(),
+    origem: 'manual',
+    nota: nota.trim(),
+  });
+  mostrarAvisoArmazenamento();
+  indicadorConformeLoja();
+  if (resultado.adicionada && resultado.persistido) {
+    mostrarToastDesfazer('Versão guardada no histórico deste rascunho.', () => abrirHistorico(loja.ativoId));
+  } else if (resultado.adicionada) {
+    alert('A versão ficou só nesta tela: o armazenamento local não conseguiu gravar. Exporte um backup.');
+  }
+}
+
+const ROTULOS_ORIGEM_VERSAO = {
+  autosave: 'Automática',
+  manual: 'Manual',
+  exemplo: 'Exemplo',
+  restauracao: 'Restauração',
+};
+
+function abrirHistorico(rascunhoId) {
+  historicoRascunhoId = rascunhoId || loja.ativoId;
+  renderizarHistorico();
+  const modal = document.getElementById('modal-historico');
+  if (modal) modal.hidden = false;
+}
+
+function fecharHistorico() {
+  const modal = document.getElementById('modal-historico');
+  if (modal) modal.hidden = true;
+}
+
+function renderizarHistorico() {
+  const lista = document.getElementById('lista-historico');
+  const titulo = document.getElementById('modal-historico-titulo');
+  if (!lista) return;
+  lista.innerHTML = '';
+  const rascunho = loja.rascunhos.find((r) => r.id === historicoRascunhoId);
+  if (!rascunho) {
+    lista.textContent = 'Rascunho não encontrado.';
+    return;
+  }
+  if (titulo) titulo.textContent = `Histórico de versões: ${rascunho.titulo || 'Sem título'}`;
+  const versoes = [...rascunho.versoes].reverse();
+  if (versoes.length === 0) {
+    lista.textContent = 'Nenhuma versão guardada ainda. Use "Guardar versão" ou edite e faça uma pausa.';
+    return;
+  }
+  for (const versao of versoes) {
+    const item = document.createElement('div');
+    item.className = 'historico-item';
+
+    const cabecalho = document.createElement('div');
+    cabecalho.className = 'historico-cabecalho';
+    const quando = new Date(versao.criadoEm);
+    const rotulo = document.createElement('strong');
+    rotulo.textContent =
+      `${ROTULOS_ORIGEM_VERSAO[versao.origem] || versao.origem} · ` +
+      `${quando.toLocaleDateString('pt-BR')} ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` +
+      (versao.nota ? ` · ${versao.nota}` : '');
+    cabecalho.appendChild(rotulo);
+
+    const btnRestaurar = document.createElement('button');
+    btnRestaurar.className = 'btn-draft-action';
+    btnRestaurar.textContent = 'Restaurar';
+    btnRestaurar.title = 'Restaurar esta versão (cria uma versão nova, sem apagar o passado)';
+    btnRestaurar.addEventListener('click', () => {
+      if (!confirm('Restaurar esta versão? O estado atual é guardado antes e nada do histórico é apagado.')) return;
+      // Arquiva a tela atual antes, mesmo restaurando outro rascunho.
+      salvarRascunhoImediato();
+      if (loja.ativo()) {
+        loja.guardarVersao(loja.ativoId, { ...estadoAtualDaTela(), origem: 'autosave' });
+      }
+      const resultado = loja.restaurarVersao(rascunho.id, versao.id, { versaoMotor: versaoMotorAtual });
+      if (resultado) {
+        aplicarRascunhoNaTela(resultado.rascunho);
+        renderizarHistorico();
+        renderizarListaRascunhos();
+        mostrarToastDesfazer('Versão restaurada. O estado anterior continua no histórico.', () => {});
+      }
+    });
+    cabecalho.appendChild(btnRestaurar);
+    item.appendChild(cabecalho);
+
+    const meta = document.createElement('div');
+    meta.className = 'draft-meta';
+    const config = versao.configuracao
+      ? `Castilho ${versao.configuracao.castilho ? 'sim' : 'não'}, pontuação ${versao.configuracao.pontuacao ? 'sim' : 'não'}, ` +
+        `diérese ${versao.configuracao.dierese ? 'sim' : 'não'}, rimas ${versao.configuracao.rima ? 'sim' : 'não'}`
+      : 'configuração não registrada';
+    meta.textContent = `Motor/versão registrada: ${versao.versaoMotor} · ${config}`;
+    item.appendChild(meta);
+
+    const diffEl = document.createElement('div');
+    diffEl.className = 'historico-diff';
+    const diff = diffVersos(versao.texto, rascunho.texto);
+    if (diff.every((d) => d.tipo === 'igual')) {
+      diffEl.textContent = 'Idêntica ao texto atual do rascunho.';
+    } else {
+      for (const linha of diff) {
+        if (linha.tipo === 'igual' && linha.texto.trim() === '') continue;
+        const el = document.createElement('div');
+        el.className = `diff-linha diff-${linha.tipo}`;
+        const sinal = linha.tipo === 'removido' ? '− ' : linha.tipo === 'adicionado' ? '+ ' : '  ';
+        el.textContent = sinal + (linha.texto || '∅');
+        diffEl.appendChild(el);
+      }
+      const legenda = document.createElement('div');
+      legenda.className = 'historico-diff-legenda';
+      legenda.textContent = '− só nesta versão · + só no texto atual';
+      diffEl.appendChild(legenda);
+    }
+    item.appendChild(diffEl);
+    lista.appendChild(item);
+  }
+}
+
+
 let exemplos = [];
-let verses = [
-  "Amor é fogo que arde sem se ver,",
-  "É ferida que dói e não se sente;",
-  "É um contentamento descontente,",
-  "É dor que desatina sem doer.",
-  "",
-  "É um não querer mais que bem querer;",
-  "É um andar solitário entre a gente;",
-  "É nunca contentar-se de contente;",
-  "É um cuidar que ganha em se perder.",
-  "",
-  "É querer estar preso por vontade;",
-  "É servir a quem vence, o vencedor;",
-  "É ter com quem nos mata, lealdade.",
-  "",
-  "Mas como causar pode seu favor",
-  "Nos corações humanos amizade,",
-  "Se tão contrário a si é o mesmo Amor?"
-];
+let verses = EXEMPLO_PADRAO.texto.split('\n');
 
 // Elements
 const btnAbrirExemplos = document.getElementById('btn-abrir-exemplos');
@@ -748,6 +821,11 @@ function renderizarListaRascunhos() {
     versosSpan.textContent = `${versosCount} verso(s)`;
     metaRow.appendChild(versosSpan);
 
+    const versoesSpan = document.createElement('span');
+    const totalVersoes = Array.isArray(draft.versoes) ? draft.versoes.length : 0;
+    versoesSpan.textContent = `${totalVersoes} versão(ões)`;
+    metaRow.appendChild(versoesSpan);
+
     if (draft.atualizadoEm) {
       const dateSpan = document.createElement('span');
       try {
@@ -774,6 +852,13 @@ function renderizarListaRascunhos() {
       });
       actionsCol.appendChild(btnAbrir);
     }
+
+    const btnHistorico = document.createElement('button');
+    btnHistorico.className = 'btn-draft-action';
+    btnHistorico.title = 'Ver histórico de versões com diff verso a verso';
+    btnHistorico.textContent = 'Histórico';
+    btnHistorico.addEventListener('click', () => abrirHistorico(draft.id));
+    actionsCol.appendChild(btnHistorico);
 
     const btnDuplicar = document.createElement('button');
     btnDuplicar.className = 'btn-draft-action';
@@ -1110,6 +1195,58 @@ function configurarEventosModais() {
     });
   }
 
+  // Modal de histórico de versões e aviso de armazenamento (Ticket #52)
+  const modalHistorico = document.getElementById('modal-historico');
+  const btnFecharHistorico = document.getElementById('btn-fechar-modal-historico');
+  const btnFecharHistoricoBottom = document.getElementById('btn-fechar-modal-historico-bottom');
+  const btnGuardarVersaoHistorico = document.getElementById('btn-guardar-versao-historico');
+  if (btnFecharHistorico) btnFecharHistorico.addEventListener('click', fecharHistorico);
+  if (btnFecharHistoricoBottom) btnFecharHistoricoBottom.addEventListener('click', fecharHistorico);
+  if (modalHistorico) {
+    modalHistorico.addEventListener('click', (e) => {
+      if (e.target === modalHistorico) fecharHistorico();
+    });
+  }
+  if (btnGuardarVersaoHistorico) {
+    btnGuardarVersaoHistorico.addEventListener('click', () => {
+      guardarVersaoManual();
+      renderizarHistorico();
+    });
+  }
+  const btnAvisoBruto = document.getElementById('btn-aviso-baixar-bruto');
+  if (btnAvisoBruto) {
+    btnAvisoBruto.addEventListener('click', () => {
+      const blob = new Blob([loja.blobCorrompido || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lirica-dados-corrompidos-brutos.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+  const btnAvisoDescartar = document.getElementById('btn-aviso-descartar');
+  if (btnAvisoDescartar) {
+    btnAvisoDescartar.addEventListener('click', () => {
+      if (!confirm('Descartar os dados corrompidos e recomeçar? Baixe os dados brutos antes se quiser tentar recuperar.')) return;
+      const estadoTela = estadoAtualDaTela();
+      const textoExemploTela = `# ${EXEMPLO_PADRAO.titulo}\n## ${EXEMPLO_PADRAO.autor}\n\n${EXEMPLO_PADRAO.texto}`;
+      loja.descartarCorrompido();
+      const { rascunho } = loja.carregarExemplo(
+        EXEMPLO_PADRAO,
+        estadoTela.texto === textoExemploTela ? null : estadoTela,
+        {
+          configuracao: capturarConfiguracao(),
+          versaoMotor: versaoMotorAtual,
+        },
+      );
+      aplicarRascunhoNaTela(rascunho);
+      renderizarListaRascunhos();
+    });
+  }
+  const btnAvisoBackup = document.getElementById('btn-aviso-exportar-backup');
+  if (btnAvisoBackup) btnAvisoBackup.addEventListener('click', exportarRascunhosJSON);
+
   // Atalhos de abertura rápida no rodapé
   const btnAbrirGuiaCompleto = document.getElementById('btn-abrir-guia-completo');
   if (btnAbrirGuiaCompleto) {
@@ -1182,20 +1319,15 @@ function renderExemplosGrid(filtro = '') {
 }
 
 function carregarPoema(texto, titulo = '', autor = '') {
-  if (inputTitulo) inputTitulo.value = titulo;
-  if (inputAutor) inputAutor.value = autor;
-  verses = texto.split('\n');
-  if (rawTextarea) rawTextarea.value = getFullText();
-  limparRascunho();
-  isDirty = false;
-  renderWorkspace();
-  focusVerse(0);
-}
-
-function sortearExemploAleatorio() {
-  if (!Array.isArray(exemplos) || exemplos.length === 0) return null;
-  const idx = Math.floor(Math.random() * exemplos.length);
-  return exemplos[idx] && exemplos[idx].texto ? exemplos[idx] : null;
+  // Grava o texto atual antes e carrega o exemplo como cópia em
+  // rascunho novo: editar o exemplo nunca sobrescreve o poema anterior.
+  const { rascunho } = loja.carregarExemplo(
+    { titulo, autor, texto },
+    estadoAtualDaTela(),
+    { configuracao: capturarConfiguracao(), versaoMotor: versaoMotorAtual },
+  );
+  aplicarRascunhoNaTela(rascunho);
+  renderizarListaRascunhos();
 }
 
 function extrairMetadadosMarkdown(allLines) {
@@ -1227,26 +1359,48 @@ function extrairMetadadosMarkdown(allLines) {
 }
 
 function limparLaboratorio() {
-  limparRascunho();
-  isDirty = false;
-  if (inputTitulo) inputTitulo.value = '';
-  if (inputAutor) inputAutor.value = '';
-  verses = [''];
-  if (rawTextarea) rawTextarea.value = '';
-  renderWorkspace();
-  focusVerse(0);
+  // Limpar arquiva o poema atual nos rascunhos e começa em branco,
+  // com desfazer. Nada some em silêncio.
+  const { arquivado, branco } = loja.limpar(estadoAtualDaTela(), {
+    configuracao: capturarConfiguracao(),
+  });
+  aplicarRascunhoNaTela(branco);
+  renderizarListaRascunhos();
+  if (arquivado) {
+    mostrarToastDesfazer(`Laboratório limpo. "${arquivado.titulo}" ficou guardado nos rascunhos.`, () => {
+      const restaurado = loja.desfazerLimpar({ arquivado, branco });
+      if (restaurado) aplicarRascunhoNaTela(restaurado);
+      renderizarListaRascunhos();
+    });
+  }
 }
 
 async function main() {
-  // Recuperar rascunho persistido no localStorage (Ticket #20 / #24)
-  const rascunhoSalvo = recuperarRascunho();
-  if (rascunhoSalvo !== null) {
-    const meta = extrairMetadadosMarkdown(rascunhoSalvo.split('\n'));
-    if (inputTitulo) inputTitulo.value = meta.titulo;
-    if (inputAutor) inputAutor.value = meta.autor;
-    verses = meta.verses;
-    isDirty = true;
+  // Bootstrap de rascunhos (Ticket #52): exemplo só com armazenamento
+  // vazio; com rascunhos, o mais recente; marcador pós-exclusão impede
+  // o exemplo de voltar; blob corrompido não é sobrescrito.
+  const boot = loja.carregar();
+  let exemploPendenteVersaoMotor = false;
+  if (boot.acao === 'rascunho') {
+    aplicarRascunhoNaTela(boot.rascunho, false);
+  } else if (boot.acao === 'exemplo') {
+    const { rascunho } = loja.carregarExemplo(EXEMPLO_PADRAO, null, {
+      configuracao: capturarConfiguracao(),
+      versaoMotor: versaoMotorAtual,
+    });
+    aplicarRascunhoNaTela(rascunho, false);
+    exemploPendenteVersaoMotor = true;
+  } else if (boot.acao === 'corrompido') {
+    // Mostra o exemplo só nesta tela, sem gravar por cima do blob.
+    if (inputTitulo) inputTitulo.value = EXEMPLO_PADRAO.titulo;
+    if (inputAutor) inputAutor.value = EXEMPLO_PADRAO.autor;
+    verses = EXEMPLO_PADRAO.texto.split('\n');
+    isDirty = false;
+  } else {
+    aplicarRascunhoNaTela(null, false);
   }
+  mostrarAvisoArmazenamento();
+  indicadorConformeLoja();
 
   try {
     await init('./pkg/lirica_bg.wasm?v=0.1.8');
@@ -1259,42 +1413,61 @@ async function main() {
     return;
   }
 
-  // Version canônica
+  // Versão registrada nas versões do histórico. Nota: versao() hoje
+  // devolve a versão do Lírica, não a do joaju-lirica (proveniência do
+  // motor é ticket próprio); registramos o que a API entrega.
   try {
     const v = versao();
+    versaoMotorAtual = v;
     if (lblVersao) {
       lblVersao.textContent = v.startsWith('v') ? v : `v${v}`;
+    }
+    if (exemploPendenteVersaoMotor && loja.ativo()) {
+      for (const versaoHistorico of loja.ativo().versoes) {
+        if (versaoHistorico.versaoMotor === 'desconhecida') versaoHistorico.versaoMotor = v;
+      }
+      loja.persistir();
     }
   } catch (e) {
     console.error('Erro de versão:', e);
   }
 
-  // Load Examples
+  // Biblioteca de exemplos do modal (o exemplo padrão do bootstrap é
+  // EXEMPLO_PADRAO, isolado em exemplo-padrao.js).
   try {
     exemplos = JSON.parse(carregar_exemplos());
     renderExemplosGrid('');
-
-    // Se não houver rascunho salvo, sortear aleatoriamente um poema da biblioteca de exemplos
-    if (rascunhoSalvo === null) {
-      const exAleatorio = sortearExemploAleatorio();
-      if (exAleatorio && exAleatorio.texto) {
-        if (inputTitulo) inputTitulo.value = exAleatorio.titulo || '';
-        if (inputAutor) inputAutor.value = exAleatorio.autor || '';
-        verses = exAleatorio.texto.split('\n');
-      }
-    }
   } catch (e) {
     console.error('Erro ao carregar exemplos:', e);
   }
 
-  // Verificar se há poema customizado via sessionStorage (ex.: vindo de docs/gabarito.html)
+  // Poema vindo de outra página (ex.: docs/gabarito.html): entra como
+  // rascunho novo, arquivando o atual antes. Nunca sobrescreve a tela.
   try {
     const customPoemJson = sessionStorage.getItem('lirica_custom_poem');
     if (customPoemJson) {
       sessionStorage.removeItem('lirica_custom_poem');
       const customPoem = JSON.parse(customPoemJson);
       if (customPoem && customPoem.texto) {
-        verses = customPoem.texto.split('\n');
+        const titulo = customPoem.titulo || '';
+        const autor = customPoem.autor || '';
+        const cabecalho = [titulo ? `# ${titulo}` : '', autor ? `## ${autor}` : '']
+          .filter(Boolean)
+          .join('\n');
+        const texto = cabecalho && !customPoem.texto.trimStart().startsWith('#')
+          ? `${cabecalho}\n\n${customPoem.texto}`
+          : customPoem.texto;
+        const novo = loja.criarRascunho({
+          titulo: titulo || 'Poema importado',
+          autor,
+          texto,
+          origem: 'usuario',
+          configuracao: capturarConfiguracao(),
+          versaoMotor: versaoMotorAtual,
+          versaoOrigem: 'manual',
+          atual: estadoAtualDaTela(),
+        });
+        aplicarRascunhoNaTela(novo, false);
       }
     }
   } catch (e) {
@@ -1311,6 +1484,8 @@ async function main() {
       if (modalLegenda && !modalLegenda.hidden) fecharModalLegenda();
       if (modalExportar && !modalExportar.hidden) fecharModalExportar();
       if (modalRascunhos && !modalRascunhos.hidden) fecharModalRascunhos();
+      const modalHistorico = document.getElementById('modal-historico');
+      if (modalHistorico && !modalHistorico.hidden) fecharHistorico();
     }
   });
   if (inputBuscaExemplos) {
@@ -1323,11 +1498,18 @@ async function main() {
   if (btnHeaderLimpar) btnHeaderLimpar.addEventListener('click', limparLaboratorio);
   if (btnLimpar) btnLimpar.addEventListener('click', limparLaboratorio);
 
-  selectModo.addEventListener('change', renderWorkspace);
-  chkCastilho.addEventListener('change', renderWorkspace);
-  chkPontuacao.addEventListener('change', renderWorkspace);
-  chkDierese.addEventListener('change', renderWorkspace);
-  chkRima.addEventListener('change', renderWorkspace);
+  const aoMudarConfiguracao = () => {
+    renderWorkspace();
+    agendarSalvamentoRascunho();
+  };
+  selectModo.addEventListener('change', aoMudarConfiguracao);
+  chkCastilho.addEventListener('change', aoMudarConfiguracao);
+  chkPontuacao.addEventListener('change', aoMudarConfiguracao);
+  chkDierese.addEventListener('change', aoMudarConfiguracao);
+  chkRima.addEventListener('change', aoMudarConfiguracao);
+
+  const btnGuardarVersao = document.getElementById('btn-guardar-versao');
+  if (btnGuardarVersao) btnGuardarVersao.addEventListener('click', guardarVersaoManual);
 
   btnAddVerso.addEventListener('click', () => {
     verses.push('');
