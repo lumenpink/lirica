@@ -310,14 +310,14 @@ test('diffVersos marca adicionados, removidos e iguais verso a verso', () => {
 
 test('proveniência do contrato acompanha rascunho, versão e backup (#54)', () => {
   const proveniencia = {
-    schema_version: '1.0',
-    engine_version: '1.0.1-dev.15+20261212.f5d060c',
+    schema_version: '1.2',
+    engine_version: '1.0.1-dev.17+20261212.95dcf37',
     config: {
       elidir_pontuacao: true,
       dierese_crescente: false,
       contagem_castilho: true,
       analisar_rima: true,
-      metro_alvo: null,
+      metro_alvo: 'decassilabo_heroico',
     },
   };
   const loja = lojaNova();

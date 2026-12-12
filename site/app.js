@@ -36,6 +36,7 @@ function capturarConfiguracao() {
     pontuacao: el('chk-pontuacao') ? el('chk-pontuacao').checked : true,
     dierese: el('chk-dierese') ? el('chk-dierese').checked : false,
     rima: el('chk-rima') ? el('chk-rima').checked : true,
+    metroAlvo: el('input-metro-alvo') ? el('input-metro-alvo').value.trim() : '',
   };
 }
 
@@ -47,6 +48,7 @@ function aplicarConfiguracao(config) {
   if (typeof config.pontuacao === 'boolean' && el('chk-pontuacao')) el('chk-pontuacao').checked = config.pontuacao;
   if (typeof config.dierese === 'boolean' && el('chk-dierese')) el('chk-dierese').checked = config.dierese;
   if (typeof config.rima === 'boolean' && el('chk-rima')) el('chk-rima').checked = config.rima;
+  if (typeof config.metroAlvo === 'string' && el('input-metro-alvo')) el('input-metro-alvo').value = config.metroAlvo;
 }
 
 function estadoAtualDaTela() {
@@ -64,7 +66,13 @@ function estadoAtualDaTela() {
 // + configuração dos toggles. A resposta é renderizada como veio, com
 // classificação casada por códigos estáveis (metro.codigo,
 // forma.codigo, qualidade.codigo/grau), nunca por substring de rótulo.
-function montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }) {
+function obterMetroAlvo() {
+  const el = document.getElementById('input-metro-alvo');
+  const valor = el ? el.value.trim() : '';
+  return valor ? valor : null;
+}
+
+function montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo }) {
   return JSON.stringify({
     texto: poemText,
     titulo: inputTitulo && inputTitulo.value.trim() ? inputTitulo.value.trim() : null,
@@ -74,6 +82,10 @@ function montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima })
       dierese_crescente: dierese,
       contagem_castilho: castilho,
       analisar_rima: rima,
+      // Schema 1.2: sem metro-alvo (null) a leitura escolhida é a
+      // padrão de sempre; com alvo, o motor escolhe a alternativa de
+      // menor custo que o atinge e registra em versos[].selecao.
+      metro_alvo: metroAlvo ? String(metroAlvo).trim() || null : null,
     },
   });
 }
@@ -457,7 +469,8 @@ function renderizarHistorico() {
     meta.className = 'draft-meta';
     const config = versao.configuracao
       ? `Castilho ${versao.configuracao.castilho ? 'sim' : 'não'}, pontuação ${versao.configuracao.pontuacao ? 'sim' : 'não'}, ` +
-        `diérese ${versao.configuracao.dierese ? 'sim' : 'não'}, rimas ${versao.configuracao.rima ? 'sim' : 'não'}`
+        `diérese ${versao.configuracao.dierese ? 'sim' : 'não'}, rimas ${versao.configuracao.rima ? 'sim' : 'não'}` +
+        (versao.configuracao.metroAlvo ? `, metro-alvo ${versao.configuracao.metroAlvo}` : '')
       : 'configuração não registrada';
     const prov = versao.proveniencia
       ? ` · joaju-lirica ${versao.proveniencia.engine_version} · schema ${versao.proveniencia.schema_version}` +
@@ -465,7 +478,10 @@ function renderizarHistorico() {
           ? ` · config do contrato: Castilho ${versao.proveniencia.config.contagem_castilho ? 'sim' : 'não'}, ` +
             `pontuação ${versao.proveniencia.config.elidir_pontuacao ? 'sim' : 'não'}, ` +
             `diérese ${versao.proveniencia.config.dierese_crescente ? 'sim' : 'não'}, ` +
-            `rimas ${versao.proveniencia.config.analisar_rima ? 'sim' : 'não'}`
+            `rimas ${versao.proveniencia.config.analisar_rima ? 'sim' : 'não'}` +
+            (versao.proveniencia.config.metro_alvo
+              ? `, metro-alvo ${versao.proveniencia.config.metro_alvo}`
+              : '')
           : '')
       : '';
     meta.textContent = `Motor/versão registrada: ${versao.versaoMotor} · ${config}${prov}`;
@@ -541,6 +557,7 @@ const chkCastilho = document.getElementById('chk-castilho');
 const chkPontuacao = document.getElementById('chk-pontuacao');
 const chkDierese = document.getElementById('chk-dierese');
 const chkRima = document.getElementById('chk-rima');
+const inputMetroAlvo = document.getElementById('input-metro-alvo');
 
 const counterVersos = document.getElementById('counter-versos');
 const counterEstrofes = document.getElementById('counter-estrofes');
@@ -646,7 +663,7 @@ function popularEscoposEstrofes() {
   if (poemText.trim().length > 0) {
     try {
       const jsonStr = analisar_contrato(
-        montarEntradaContrato(poemText, { pontuacao: false, dierese: false, castilho: false, rima: true }),
+        montarEntradaContrato(poemText, { pontuacao: false, dierese: false, castilho: false, rima: true, metroAlvo: null }),
       );
       const data = JSON.parse(jsonStr);
       if (data && Array.isArray(data.estrofes)) {
@@ -1084,6 +1101,12 @@ const ROTULOS_QUALIDADE = {
   provavel_rica: 'Provável Rica',
   provavel_pobre: 'Provável Pobre',
   indeterminada: 'Indeterminada',
+  // Códigos explícitos do schema 1.1: par que não é rima consoante
+  // não vira pobre/rica por aproximação.
+  identica: 'Idêntica',
+  mesma_raiz: 'Mesma raiz',
+  toante: 'Toante',
+  sem_rima: 'Sem rima',
 };
 
 const ROTULOS_GRAU = {
@@ -1103,8 +1126,12 @@ function obterIcoHrefRima(codigo) {
     case 'pobre': return '#ico-rima-pobre';
     case 'preciosa': return '#ico-rima-preciosa';
     case 'rara': return '#ico-rima-rara';
+    case 'toante': return '#ico-rima-toante';
     case 'provavel_pobre':
     case 'provavel_rica':
+    case 'identica':
+    case 'mesma_raiz':
+    case 'sem_rima':
     case 'indeterminada': return '#ico-rima-indeterminada';
     default: return '#ico-rima-pobre';
   }
@@ -1568,6 +1595,7 @@ async function main() {
   chkPontuacao.addEventListener('change', aoMudarConfiguracao);
   chkDierese.addEventListener('change', aoMudarConfiguracao);
   chkRima.addEventListener('change', aoMudarConfiguracao);
+  if (inputMetroAlvo) inputMetroAlvo.addEventListener('input', aoMudarConfiguracao);
 
   const btnGuardarVersao = document.getElementById('btn-guardar-versao');
   if (btnGuardarVersao) btnGuardarVersao.addEventListener('click', guardarVersaoManual);
@@ -1664,13 +1692,41 @@ function updateStats(webData) {
     counterEstrofes.style.display = 'none';
   }
 
-  // Rhyme Badge in toolbar
+  // Rhyme Badge in toolbar: esquema por estrofe (schema 1.1), com as
+  // letras reiniciando em A a cada estrofe; o esquema contínuo do
+  // poema inteiro continua no card de rimas. '-' é verso sem
+  // terminação extraível, como veio do contrato.
   const esquema = webData ? webData.esquema_rima : null;
+  const porEstrofe = webData && Array.isArray(webData.esquema_rima_por_estrofe)
+    ? webData.esquema_rima_por_estrofe
+    : [];
   if (chkRima.checked && esquema) {
-    schemeBadge.textContent = `Rima: ${esquema}`;
+    schemeBadge.textContent = porEstrofe.length > 1
+      ? `Rima por estrofe: ${porEstrofe.join(' / ')}`
+      : `Rima: ${esquema}`;
+    schemeBadge.title = `Esquema contínuo do poema: ${esquema}` +
+      (porEstrofe.length > 0 ? ` · por estrofe: ${porEstrofe.join(' / ')}` : '');
     schemeBadge.style.display = 'inline-block';
   } else {
     schemeBadge.style.display = 'none';
+  }
+
+  // Status do metro-alvo (schema 1.2): lido de versos[].selecao e dos
+  // avisos, sem recalcular nada aqui.
+  const statusAlvoEl = document.getElementById('metro-alvo-status');
+  if (statusAlvoEl) {
+    const alvo = webData && webData.config ? webData.config.metro_alvo : null;
+    if (!alvo || !webData || !Array.isArray(webData.versos) || webData.versos.length === 0) {
+      statusAlvoEl.textContent = '';
+    } else if ((webData.avisos || []).some(a => a.codigo === 'metro_alvo_desconhecido')) {
+      statusAlvoEl.textContent = `Metro-alvo "${alvo}" não reconhecido pelo motor; leitura padrão mantida.`;
+    } else {
+      const atingidos = webData.versos.filter(v => v.selecao && v.selecao.alvo_atingido === true).length;
+      const total = webData.versos.length;
+      statusAlvoEl.textContent = atingidos === total
+        ? `Alvo ${alvo}: atingido em todos os ${total} versos.`
+        : `Alvo ${alvo}: atingido em ${atingidos} de ${total} versos; nos demais, a leitura padrão foi mantida.`;
+    }
   }
 
   // Avisos do contrato (ex.: numero_ignorado): o que o motor não pôde
@@ -1726,16 +1782,24 @@ function updateStats(webData) {
 
     let morfResumo = '';
     if (Array.isArray(webData.rimas.pares) && webData.rimas.pares.length > 0) {
-      let ricas = 0, pobres = 0, cliches = 0, provaveis = 0;
+      let ricas = 0, pobres = 0, cliches = 0, provaveis = 0, toantes = 0, identicas = 0, mesmaRaiz = 0, semRima = 0;
       webData.rimas.pares.forEach(p => {
         if (p.qualidade.codigo === 'rica') ricas++;
         else if (p.qualidade.codigo === 'pobre') pobres++;
+        else if (p.qualidade.codigo === 'toante') toantes++;
+        else if (p.qualidade.codigo === 'identica') identicas++;
+        else if (p.qualidade.codigo === 'mesma_raiz') mesmaRaiz++;
+        else if (p.qualidade.codigo === 'sem_rima') semRima++;
         else if (p.qualidade.grau === 'provavel') provaveis++;
         if (p.eh_cliche) cliches++;
       });
       const parts = [];
       if (ricas > 0) parts.push(`${ricas} Rica${ricas > 1 ? 's' : ''}`);
       if (pobres > 0) parts.push(`${pobres} Pobre${pobres > 1 ? 's' : ''}`);
+      if (toantes > 0) parts.push(`${toantes} Toante${toantes > 1 ? 's' : ''}`);
+      if (identicas > 0) parts.push(`${identicas} Idêntica${identicas > 1 ? 's' : ''}`);
+      if (mesmaRaiz > 0) parts.push(`${mesmaRaiz} Mesma raiz`);
+      if (semRima > 0) parts.push(`${semRima} Sem rima`);
       if (provaveis > 0) parts.push(`${provaveis} Provável`);
       if (cliches > 0) parts.push(`${cliches} Clichê${cliches > 1 ? 's' : ''}`);
       if (parts.length > 0) {
@@ -1743,7 +1807,20 @@ function updateStats(webData) {
       }
     }
 
-    rhymeDispositionDesc.textContent = `${ar.tipo_disposicao}${morfResumo}`;
+    // Esquema por estrofe e assonante (schema 1.1): o assonante só
+    // aparece quando difere do consoante, para não repetir o mesmo.
+    let esquemasTexto = '';
+    const porEstrofe = Array.isArray(webData.esquema_rima_por_estrofe)
+      ? webData.esquema_rima_por_estrofe : [];
+    const assonante = Array.isArray(webData.esquema_assonante_por_estrofe)
+      ? webData.esquema_assonante_por_estrofe : [];
+    if (porEstrofe.length > 0) {
+      esquemasTexto = ` • Por estrofe: ${porEstrofe.join(' / ')}`;
+      if (assonante.length > 0 && assonante.join('/') !== porEstrofe.join('/')) {
+        esquemasTexto += ` • Assonante: ${assonante.join(' / ')}`;
+      }
+    }
+    rhymeDispositionDesc.textContent = `${ar.tipo_disposicao}${morfResumo}${esquemasTexto}`;
     rhymePercentTag.textContent = `${ar.percentual_rimado}% Versos Rimados`;
   } else {
     rhymeSchemeTitle.textContent = 'Rima: --';
@@ -1780,6 +1857,32 @@ function populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelet
   badge.className = 'stanza-badge';
   badge.innerHTML = `❦ Estrofe ${stanzaIdx + 1}`;
   left.appendChild(badge);
+
+  // Esquema de rimas desta estrofe (schema 1.1): letras reiniciam em
+  // A; '-' é verso sem terminação extraível. O assonante só entra
+  // quando difere do consoante.
+  const estrofeDados = webData && Array.isArray(webData.estrofes)
+    ? webData.estrofes[stanzaIdx] : null;
+  const esquemaEstrofe = estrofeDados && estrofeDados.esquema_rima
+    ? estrofeDados.esquema_rima
+    : (webData && Array.isArray(webData.esquema_rima_por_estrofe)
+      ? webData.esquema_rima_por_estrofe[stanzaIdx] : null);
+  const esquemaAssonante = estrofeDados && estrofeDados.esquema_assonante
+    ? estrofeDados.esquema_assonante
+    : (webData && Array.isArray(webData.esquema_assonante_por_estrofe)
+      ? webData.esquema_assonante_por_estrofe[stanzaIdx] : null);
+  if (esquemaEstrofe) {
+    const esquemaEl = document.createElement('span');
+    esquemaEl.className = 'stanza-esquema';
+    esquemaEl.textContent = esquemaAssonante && esquemaAssonante !== esquemaEstrofe
+      ? `Rimas: ${esquemaEstrofe} · assonante: ${esquemaAssonante}`
+      : `Rimas: ${esquemaEstrofe}`;
+    esquemaEl.title = 'Esquema de rimas da estrofe (letras reiniciam em A a cada estrofe; "-" é verso sem terminação extraível)' +
+      (esquemaAssonante && esquemaAssonante !== esquemaEstrofe
+        ? '; o assonante agrupa versos que só compartilham as vogais a partir da tônica'
+        : '');
+    left.appendChild(esquemaEl);
+  }
 
   const drawer = document.createElement('div');
   drawer.className = 'stanza-audit-drawer';
@@ -1821,8 +1924,14 @@ function populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelet
         case 'rara':
           qualityClass = 'quality-rara';
           break;
+        case 'toante':
+          qualityClass = 'quality-toante';
+          break;
         case 'provavel_pobre':
         case 'provavel_rica':
+        case 'identica':
+        case 'mesma_raiz':
+        case 'sem_rima':
         case 'indeterminada':
           qualityClass = 'quality-indeterminada';
           break;
@@ -1949,7 +2058,7 @@ function gerarConteudoAuditoriaRima(par, qualLabel) {
   `;
 }
 
-function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima) {
+function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, metroAlvo = null) {
   let webData = null;
   let parsed = [];
   if (poemText.trim().length > 0) {
@@ -1957,7 +2066,7 @@ function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima) {
       // Uma chamada ao contrato JSON do joaju-lirica; a tela renderiza
       // a resposta (versos/estrofes/forma/rimas/avisos) como veio.
       const jsonStr = analisar_contrato(
-        montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+        montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo }),
       );
       const data = JSON.parse(jsonStr);
       if (data && !data.erro && Array.isArray(data.versos)) {
@@ -2004,7 +2113,11 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
       } else {
         rhymeBadge.textContent = vData.rima.letra;
         const term = vData.rima.terminacao ? ` (som: "${vData.rima.terminacao}")` : '';
-        rhymeBadge.title = `Rima: ${vData.rima.letra}${term} • Clique/toque para ver o diagnóstico`;
+        const naEstrofe = vData.rima.letra_estrofe && vData.rima.letra_estrofe !== vData.rima.letra
+          ? `, na estrofe: ${vData.rima.letra_estrofe}` : '';
+        const assonante = vData.rima.letra_assonante && vData.rima.letra_assonante !== vData.rima.letra_estrofe
+          ? `, assonante: ${vData.rima.letra_assonante}` : '';
+        rhymeBadge.title = `Rima: ${vData.rima.letra}${term}${naEstrofe}${assonante} • Clique/toque para ver o diagnóstico`;
       }
       vincularBadgeRima(rhymeBadge, vData, lineNum, webData);
       colRight.appendChild(rhymeBadge);
@@ -2056,6 +2169,78 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
     });
 
     colRight.appendChild(strip);
+
+    // Leituras alternativas (schema 1.2): só quando o motor marca o
+    // verso como ambíguo. Tudo vem do JSON — contagem, custo,
+    // operações, escolhida e sugerida pelo metro dominante da
+    // estrofe; nada é recalculado aqui.
+    const alternativas = Array.isArray(vData.alternativas) ? vData.alternativas : [];
+    if (vData.ambiguo && alternativas.length > 1) {
+      const detalhes = document.createElement('details');
+      detalhes.className = 'alternativas-verso';
+
+      const resumo = document.createElement('summary');
+      resumo.className = 'alternativas-resumo';
+      const sugerida = alternativas.find(a => a.sugerida_por_dominante);
+      resumo.textContent = `Verso ambíguo · ${alternativas.length} leituras` +
+        (sugerida ? ` · dominante da estrofe sugere ${sugerida.total_metricas}` : '');
+      resumo.title = 'Outra leitura com contagem diferente existe dentro de uma licença comum; abra para ver as alternativas e seus custos';
+      detalhes.appendChild(resumo);
+
+      const selecao = vData.selecao || {};
+      const motivos = {
+        padrao: 'leitura padrão do motor (sem metro-alvo)',
+        metro_alvo: 'leitura de menor custo que atinge o metro-alvo',
+        metro_alvo_nao_atingido: 'nenhuma leitura atinge o metro-alvo; leitura padrão mantida',
+        metro_alvo_desconhecido: 'metro-alvo não reconhecido; leitura padrão mantida',
+      };
+      const selecaoEl = document.createElement('p');
+      selecaoEl.className = 'alternativas-selecao';
+      selecaoEl.textContent = `Seleção: ${motivos[selecao.motivo] || selecao.motivo || 'padrão'}` +
+        (selecao.metro_dominante_estrofe
+          ? ` · metro dominante da estrofe: ${selecao.metro_dominante_estrofe} sílabas`
+          : '') +
+        (selecao.alvo_atingido === true ? ' · alvo atingido neste verso'
+          : selecao.alvo_atingido === false ? ' · alvo não atingido neste verso' : '');
+      detalhes.appendChild(selecaoEl);
+
+      const lista = document.createElement('ul');
+      lista.className = 'alternativas-lista';
+      alternativas.forEach(alt => {
+        const item = document.createElement('li');
+        item.className = 'alternativa-item' + (alt.escolhida ? ' is-escolhida' : '');
+
+        const cabecalho = document.createElement('span');
+        cabecalho.className = 'alternativa-cabecalho';
+        const rotuloMetro = alt.metro && alt.metro.rotulo ? ` · ${alt.metro.rotulo}` : '';
+        cabecalho.textContent = `${alt.total_metricas} sílabas${rotuloMetro} · custo ${alt.custo}` +
+          (alt.escolhida ? ' · escolhida' : '') +
+          (alt.sugerida_por_dominante ? ' · sugerida pelo dominante da estrofe' : '') +
+          (alt.atinge_metro_alvo === true ? ' · atinge o metro-alvo'
+            : alt.atinge_metro_alvo === false ? ' · não atinge o metro-alvo' : '');
+        item.appendChild(cabecalho);
+
+        if (Array.isArray(alt.silabas) && alt.silabas.length > 0) {
+          const silabasEl = document.createElement('span');
+          silabasEl.className = 'alternativa-silabas';
+          silabasEl.textContent = alt.silabas.join('-');
+          item.appendChild(silabasEl);
+        }
+
+        if (Array.isArray(alt.operacoes) && alt.operacoes.length > 0) {
+          const opsEl = document.createElement('span');
+          opsEl.className = 'alternativa-operacoes';
+          opsEl.textContent = alt.operacoes
+            .map(op => `${op.descricao || op.codigo} (custo ${op.custo})`)
+            .join('; ');
+          item.appendChild(opsEl);
+        }
+
+        lista.appendChild(item);
+      });
+      detalhes.appendChild(lista);
+      colRight.appendChild(detalhes);
+    }
   } else {
     const emptySpan = document.createElement('span');
     emptySpan.style.color = 'var(--text-muted)';
@@ -2074,18 +2259,19 @@ function renderWorkspace() {
   const pontuacao = chkPontuacao.checked;
   const dierese = chkDierese.checked;
   const rima = chkRima.checked;
+  const metroAlvo = obterMetroAlvo();
 
   const poemText = verses.join('\n');
 
   if (modo === 'visual') {
     alignedWorkspace.style.display = 'flex';
     codeWorkspace.style.display = 'none';
-    renderAlignedRows(poemText, castilho, pontuacao, dierese, rima);
+    renderAlignedRows(poemText, castilho, pontuacao, dierese, rima, metroAlvo);
   } else {
     alignedWorkspace.style.display = 'none';
     codeWorkspace.style.display = 'block';
     const output = renderizar_saida(
-      montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+      montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo }),
       modo,
     );
     codeContent.textContent = output || '// Nenhum texto para analisar.';
@@ -2093,8 +2279,8 @@ function renderWorkspace() {
   }
 }
 
-function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima) {
-  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima);
+function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima, metroAlvo = null) {
+  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, metroAlvo);
 
   updateStats(webData);
 
@@ -2235,7 +2421,7 @@ function updateSingleRowLive() {
   const dierese = chkDierese.checked;
   const rima = chkRima.checked;
 
-  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima);
+  const { webData, parsed } = parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, obterMetroAlvo());
 
   updateStats(webData);
 
@@ -2297,7 +2483,7 @@ async function copiarAnalise() {
   const rima = chkRima.checked;
 
   const content = renderizar_saida(
-    montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima }),
+    montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo: obterMetroAlvo() }),
     modo === 'visual' ? 'painel' : modo,
   );
 

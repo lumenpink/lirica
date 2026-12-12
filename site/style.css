@@ -1037,6 +1037,7 @@ body {
 .verse-col-right {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
   padding: 0.4rem 0.75rem;
   overflow-x: auto;
@@ -2267,4 +2268,107 @@ body {
 .audit-grau-text {
   font-size: 0.85rem;
   margin: 0.25rem 0;
+}
+
+/* Metro-alvo, esquema por estrofe e leituras alternativas (schema 1.2) */
+.metro-alvo-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.metro-alvo-input {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-family: var(--font-sans);
+  width: 11rem;
+}
+
+.metro-alvo-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.metro-alvo-ajuda {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.metro-alvo-status {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.stanza-esquema {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.rhyme-pair-badge.quality-toante {
+  background-color: rgba(227, 179, 65, 0.12);
+  border-color: rgba(227, 179, 65, 0.45);
+  color: var(--accent-gold);
+}
+
+.alternativas-verso {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.alternativas-resumo {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+  padding: 0.2rem 0;
+}
+
+.alternativas-resumo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.alternativas-selecao {
+  margin: 0.25rem 0;
+  font-style: italic;
+}
+
+.alternativas-lista {
+  margin: 0.25rem 0 0.5rem 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.alternativa-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.alternativa-item.is-escolhida .alternativa-cabecalho {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.alternativa-silabas {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.alternativa-operacoes {
+  font-size: 0.75rem;
+  color: var(--text-muted);
 }
