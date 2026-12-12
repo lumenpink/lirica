@@ -133,6 +133,29 @@
           <input type="checkbox" id="chk-rima" checked>
           <span>Analisar rimas</span>
         </label>
+        <span class="tool-group metro-alvo-group">
+          <label for="input-metro-alvo" class="tool-label">Metro-alvo:</label>
+          <input type="text" id="input-metro-alvo" class="metro-alvo-input" list="metros-alvo-sugeridos"
+                 placeholder="sem alvo" autocomplete="off" spellcheck="false"
+                 aria-describedby="metro-alvo-ajuda metro-alvo-status"
+                 title="Metro que a escansão deve tentar atingir (ex.: decassilabo_heroico, redondilha_maior ou só o número de sílabas, como 10). Vazio mantém a leitura padrão do motor.">
+          <datalist id="metros-alvo-sugeridos">
+            <option value="redondilha_menor" label="Redondilha menor (5)"></option>
+            <option value="hexassilabo" label="Hexassílabo (6)"></option>
+            <option value="redondilha_maior" label="Redondilha maior (7)"></option>
+            <option value="octossilabo" label="Octossílabo (8)"></option>
+            <option value="eneassilabo" label="Eneassílabo (9)"></option>
+            <option value="decassilabo" label="Decassílabo (10)"></option>
+            <option value="decassilabo_heroico" label="Decassílabo heroico (6-10)"></option>
+            <option value="decassilabo_safico" label="Decassílabo sáfico (4-8-10)"></option>
+            <option value="decassilabo_martelo" label="Decassílabo martelo (3-6-10)"></option>
+            <option value="hendecassilabo" label="Hendecassílabo (11)"></option>
+            <option value="alexandrino_classico" label="Alexandrino clássico (12, 6+6)"></option>
+            <option value="dodecassilabo" label="Dodecassílabo (12)"></option>
+          </datalist>
+          <span id="metro-alvo-ajuda" class="metro-alvo-ajuda">vazio = leitura padrão</span>
+          <span id="metro-alvo-status" class="metro-alvo-status" role="status" aria-live="polite"></span>
+        </span>
       </div>
     </div>
   </header>

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Consumo do schema 1.2 do joaju-lirica 1.0.1-dev.17 (registro local da Gambi): esquema de rimas por estrofe e assonante quando difere, códigos `identica`/`mesma_raiz`/`toante`/`sem_rima`, marcador expansível de verso ambíguo com alternativas, custos e operações, e campo de metro-alvo que passa `config.metro_alvo` e mostra alvo atingido e avisos — tudo vindo do JSON do contrato, sem domínio recalculado na interface. Fixtures douradas re-sincronizadas (schema 1.2); gabarito conferido idêntico ao corpus da main do joaju (67 poemas, 681 versos, 125 mutações, corpus inalterado no #29/#30).
+
 ### Changed
 - Lírica vira só interface: removido o motor local (`morphology_resolver`, detecção de cesuras e formas populares com confiança fixa) e a análise passa a consumir o contrato JSON versionado do joaju-lirica 1.0.1-dev.15 (schema 1.0), casando classificações por códigos estáveis (`metro.codigo`, `forma.codigo`, `qualidade.codigo`/`grau`), exibindo avisos e grau epistêmico das rimas e guardando a proveniência (schema/engine/config) em rascunhos e exportações (closes #54).
 - Motor joaju-lirica atualizado para 1.0.1-dev.13 (tônica em clíticos e classificador de metro por padrão) e gabarito re-sincronizado com o corpus saneado: 62 poemas, 628 versos e 125 mutações, só domínio público. Exemplos do catálogo sem Vinicius, Pavão Misterioso e Jayme Caetano Braun, substituídos por Florbela Espanca e Leandro Gomes de Barros.

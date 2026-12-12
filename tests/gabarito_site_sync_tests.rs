@@ -13,7 +13,7 @@ fn test_site_gabarito_sync_count_and_pieces() {
     assert_eq!(
         array.len(),
         67,
-        "site/gabarito.json deve conter exatamente 67 poemas (corpus joaju-lirica 1.0.1-dev.14)"
+        "site/gabarito.json deve conter exatamente 67 poemas (corpus joaju-lirica 1.0.1-dev.17, inalterado no schema 1.2)"
     );
 
     let total_versos: usize = array

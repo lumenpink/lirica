@@ -5,7 +5,7 @@
 //! Decisão arquitetural (Lumen, 2026-12-12, ticket #54): o lírica é só
 //! interface. Ele envia texto + configuração para o joaju-lirica e
 //! renderiza a resposta do contrato JSON versionado
-//! (`analisar_json`/`analisar_entrada`, schema 1.0); toda a
+//! (`analisar_json`/`analisar_entrada`, schema 1.2); toda a
 //! inteligência poética — escansão, cesuras, formas populares,
 //! morfologia de rimas e prosa didática das rimas — mora no motor.
 //! Classificações são casadas pelos códigos estáveis do contrato
@@ -240,18 +240,47 @@ fn render_painel_contrato(analise: &Analise) -> String {
             None => String::new(),
         };
 
+        // Schema 1.2: verso ambíguo não é fato único; o painel marca
+        // quantas leituras o motor expôs e como a escolhida foi
+        // selecionada, sem recalcular alternativa nenhuma aqui.
+        let ambiguo_str = if verso.ambiguo && verso.alternativas.len() > 1 {
+            format!(
+                " [ambíguo: {} leituras, seleção: {}]",
+                verso.alternativas.len(),
+                verso.selecao.motivo
+            )
+        } else {
+            String::new()
+        };
         out.push_str(&format!(
-            "{:<40} │ {} │ {}{} [Tônicas: {:?}]\n",
+            "{:<40} │ {} │ {}{} [Tônicas: {:?}]{}\n",
             verso.original,
             partes.join("-"),
             rima_str,
             class_str,
-            verso.tonicas
+            verso.tonicas,
+            ambiguo_str
         ));
     }
 
     if let Some(esq) = &analise.esquema_rima {
         out.push_str(&format!("\nEsquema Rímico: {}\n", esq));
+    }
+    // Schema 1.1: esquema por estrofe (letras reiniciam em A) e o
+    // assonante quando difere do consoante.
+    if !analise.esquema_rima_por_estrofe.is_empty() {
+        out.push_str(&format!(
+            "Esquema por estrofe: {}\n",
+            analise.esquema_rima_por_estrofe.join(" / ")
+        ));
+        if !analise.esquema_assonante_por_estrofe.is_empty()
+            && analise.esquema_assonante_por_estrofe != analise.esquema_rima_por_estrofe
+        {
+            out.push_str(&format!(
+                "Esquema assonante por estrofe: {}\n",
+                analise.esquema_assonante_por_estrofe.join(" / ")
+            ));
+        }
     }
 
     out
@@ -911,6 +940,11 @@ pub fn gerar_card_svg(
     if cfg.dierese_crescente {
         criterios.push("Diérese Crescente");
     }
+    let metro_alvo_txt;
+    if let Some(alvo) = &cfg.metro_alvo {
+        metro_alvo_txt = format!("Metro-alvo: {}", alvo);
+        criterios.push(&metro_alvo_txt);
+    }
     let criterios_txt = format!(
         "Critérios: {}  •  joaju-lirica {}  •  schema {}",
         criterios.join("  •  "),
@@ -981,13 +1015,14 @@ pub fn exportar_documento_typst(texto: &str, titulo: &str, autor: &str) -> Strin
         Ok(analise) => {
             let cfg = &analise.config;
             let proveniencia = format!(
-                "// Motor: joaju-lirica {} • schema {} • config: elidir_pontuacao={}, dierese_crescente={}, contagem_castilho={}, analisar_rima={}",
+                "// Motor: joaju-lirica {} • schema {} • config: elidir_pontuacao={}, dierese_crescente={}, contagem_castilho={}, analisar_rima={}, metro_alvo={}",
                 analise.engine_version,
                 analise.schema_version,
                 cfg.elidir_pontuacao,
                 cfg.dierese_crescente,
                 cfg.contagem_castilho,
-                cfg.analisar_rima
+                cfg.analisar_rima,
+                cfg.metro_alvo.as_deref().unwrap_or("nenhum")
             );
             (render_typst_contrato(&analise), proveniencia)
         }

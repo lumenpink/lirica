@@ -3,7 +3,7 @@ use lirica::{
     renderizar_saida, schema_compativel, versao, versao_motor, versao_schema, ExemploPoema,
 };
 
-// Espelho de teste do contrato JSON do joaju-lirica (schema 1.0): os
+// Espelho de teste do contrato JSON do joaju-lirica (schema 1.2): os
 // testes de caracterização leem a resposta do contrato como a
 // interface lê, casando por códigos estáveis.
 #[derive(Debug, serde::Deserialize)]
@@ -15,6 +15,8 @@ struct AnaliseContrato {
     versos: Vec<VersoContrato>,
     estrofes: Vec<EstrofeContrato>,
     esquema_rima: Option<String>,
+    esquema_rima_por_estrofe: Vec<String>,
+    esquema_assonante_por_estrofe: Vec<String>,
     forma: Option<FormaContrato>,
     rimas: RimasContrato,
     avisos: Vec<AvisoContrato>,
@@ -27,6 +29,7 @@ struct ConfigContrato {
     dierese_crescente: bool,
     contagem_castilho: bool,
     analisar_rima: bool,
+    metro_alvo: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -40,6 +43,41 @@ struct VersoContrato {
     cesuras: Vec<usize>,
     rima: Option<RimaContrato>,
     override_aplicado: bool,
+    alternativas: Vec<AlternativaContrato>,
+    ambiguo: bool,
+    selecao: SelecaoContrato,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct AlternativaContrato {
+    total_metricas: usize,
+    tonicas: Vec<usize>,
+    metro: Option<MetroContrato>,
+    silabas: Vec<String>,
+    custo: u32,
+    operacoes: Vec<OperacaoContrato>,
+    escolhida: bool,
+    atinge_metro_alvo: Option<bool>,
+    sugerida_por_dominante: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct OperacaoContrato {
+    codigo: String,
+    custo: u32,
+    descricao: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)]
+struct SelecaoContrato {
+    motivo: String,
+    metro_alvo: Option<String>,
+    total_alvo: Option<usize>,
+    alvo_atingido: Option<bool>,
+    metro_dominante_estrofe: Option<usize>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -64,6 +102,8 @@ struct MetroContrato {
 struct RimaContrato {
     letra: String,
     terminacao: String,
+    letra_estrofe: String,
+    letra_assonante: String,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -71,6 +111,8 @@ struct RimaContrato {
 struct EstrofeContrato {
     indice: usize,
     versos: Vec<usize>,
+    esquema_rima: Option<String>,
+    esquema_assonante: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -171,6 +213,7 @@ fn test_versao() {
     // suportado, menor qualquer; "10.0"/"1"/"2.0" são incompatíveis
     // mesmo compartilhando prefixo com "1.0".
     assert!(schema_compativel("1.0"));
+    assert!(schema_compativel("1.2"));
     assert!(schema_compativel("1.9"));
     assert!(!schema_compativel("2.0"));
     assert!(!schema_compativel("10.0"));
@@ -2578,4 +2621,154 @@ fn test_interface_sem_motor_local_spec() {
         drafts.contains("proveniencia") && drafts.contains("schema_version"),
         "drafts.js deve guardar a proveniência do contrato junto do rascunho"
     );
+}
+
+#[test]
+fn test_consumo_schema_1_2_esquema_alternativas_e_metro_alvo() {
+    // Bump para joaju-lirica 1.0.1-dev.17 (schema 1.2, joaju #29/#30):
+    // schema_compativel aceita 1.2 mantendo a compatibilidade
+    // declarada (mesma maior, menor qualquer).
+    assert_eq!(versao_schema(), "1.2");
+    assert!(schema_compativel("1.2"));
+    assert!(
+        versao_motor().starts_with("1.0.1-dev.17"),
+        "motor esperado dev.17, veio {}",
+        versao_motor()
+    );
+
+    let quarteto = "Amor é fogo que arde sem se ver,\n\
+É ferida que dói e não se sente;\n\
+É um contentamento descontente,\n\
+É dor que desatina sem doer.\n\
+\n\
+É um não querer mais que bem querer;\n\
+É um andar solitário entre a gente;\n\
+É nunca contentar-se de contente;\n\
+É um cuidar que ganha em se perder.";
+    let web = analisar_texto(quarteto, true, false, true, true);
+    assert_eq!(web.schema_version, "1.2");
+    assert_eq!(web.config.metro_alvo, None);
+
+    // #29: esquema por estrofe reinicia em A; o contínuo segue existindo.
+    assert_eq!(web.esquema_rima.as_deref(), Some("ABBAABBA"));
+    assert_eq!(web.esquema_rima_por_estrofe, vec!["ABBA", "ABBA"]);
+    assert_eq!(web.esquema_assonante_por_estrofe, vec!["ABBA", "ABBA"]);
+    assert_eq!(web.estrofes[1].esquema_rima.as_deref(), Some("ABBA"));
+    let rima_v5 = web.versos[4].rima.as_ref().expect("verso 5 tem rima");
+    assert_eq!(rima_v5.letra_estrofe, "A");
+    assert!(!rima_v5.letra_assonante.is_empty());
+
+    // #30 sem metro_alvo: leitura escolhida é a padrão (custo 0),
+    // verso ambíguo expõe alternativas com custo/operações.
+    let v1 = &web.versos[0];
+    assert!(v1.ambiguo, "verso 1 do Camões é ambíguo no schema 1.2");
+    assert!(v1.alternativas.len() > 1);
+    let escolhida = v1
+        .alternativas
+        .iter()
+        .find(|a| a.escolhida)
+        .expect("uma alternativa escolhida");
+    assert_eq!(escolhida.custo, 0);
+    assert_eq!(escolhida.total_metricas, v1.total_metricas);
+    assert_eq!(escolhida.atinge_metro_alvo, None);
+    assert_eq!(v1.selecao.motivo, "padrao");
+    assert_eq!(v1.selecao.alvo_atingido, None);
+    assert_eq!(v1.selecao.metro_dominante_estrofe, Some(10));
+    let outra = v1
+        .alternativas
+        .iter()
+        .find(|a| !a.escolhida)
+        .expect("alternativa não escolhida");
+    assert!(outra.custo >= 1 && !outra.operacoes.is_empty());
+    assert!(!outra.operacoes[0].descricao.is_empty());
+
+    // Com metro_alvo atingível, a escolhida muda para a leitura de
+    // menor custo que atinge o alvo e a seleção registra isso.
+    let com_alvo: AnaliseContrato = serde_json::from_str(&analisar_contrato(
+        &serde_json::json!({
+            "texto": "Amor é fogo que arde sem se ver,",
+            "config": { "metro_alvo": "11" }
+        })
+        .to_string(),
+    ))
+    .expect("resposta com metro_alvo desserializa");
+    assert_eq!(com_alvo.config.metro_alvo.as_deref(), Some("11"));
+    assert_eq!(com_alvo.versos[0].total_metricas, 11);
+    assert_eq!(com_alvo.versos[0].selecao.motivo, "metro_alvo");
+    assert_eq!(com_alvo.versos[0].selecao.alvo_atingido, Some(true));
+    assert!(com_alvo.versos[0]
+        .alternativas
+        .iter()
+        .any(|a| a.escolhida && a.atinge_metro_alvo == Some(true)));
+
+    // Alvo inatingível: leitura padrão mantida, sem forçar a mais
+    // próxima, e alvo_atingido=false.
+    let inatingivel: AnaliseContrato = serde_json::from_str(&analisar_contrato(
+        &serde_json::json!({
+            "texto": "Amor é fogo que arde sem se ver,",
+            "config": { "metro_alvo": "5" }
+        })
+        .to_string(),
+    ))
+    .expect("resposta com alvo inatingível desserializa");
+    assert_eq!(inatingivel.versos[0].total_metricas, 10);
+    assert_eq!(
+        inatingivel.versos[0].selecao.motivo,
+        "metro_alvo_nao_atingido"
+    );
+    assert_eq!(inatingivel.versos[0].selecao.alvo_atingido, Some(false));
+
+    // Alvo desconhecido: aviso estruturado e leitura padrão.
+    let desconhecido: AnaliseContrato = serde_json::from_str(&analisar_contrato(
+        &serde_json::json!({
+            "texto": "Amor é fogo que arde sem se ver,",
+            "config": { "metro_alvo": "banana" }
+        })
+        .to_string(),
+    ))
+    .expect("resposta com alvo desconhecido desserializa");
+    assert_eq!(desconhecido.versos[0].total_metricas, 10);
+    assert!(desconhecido
+        .avisos
+        .iter()
+        .any(|a| a.codigo == "metro_alvo_desconhecido"));
+
+    // Painel textual mostra esquema por estrofe e marca o ambíguo.
+    let painel = renderizar_texto(quarteto, "painel", true, false, true, true);
+    assert!(
+        painel.contains("Esquema por estrofe: ABBA / ABBA"),
+        "{painel}"
+    );
+    assert!(painel.contains("ambíguo"), "{painel}");
+
+    // UI mínima e honesta: controle de metro-alvo com label, esquema
+    // por estrofe/assonante, alternativas e seleção vindos do JSON.
+    let html = std::fs::read_to_string("site/index.html").expect("site/index.html deve existir");
+    for esperado in [
+        "for=\"input-metro-alvo\"",
+        "id=\"input-metro-alvo\"",
+        "aria-describedby=\"metro-alvo-ajuda metro-alvo-status\"",
+        "id=\"metro-alvo-status\"",
+    ] {
+        assert!(html.contains(esperado), "index.html sem {esperado}");
+    }
+    let js = std::fs::read_to_string("site/app.js").expect("site/app.js deve existir");
+    for esperado in [
+        "metro_alvo:",
+        "obterMetroAlvo",
+        "esquema_rima_por_estrofe",
+        "esquema_assonante_por_estrofe",
+        "letra_estrofe",
+        "vData.ambiguo",
+        "sugerida_por_dominante",
+        "atinge_metro_alvo",
+        "selecao.alvo_atingido",
+        "metro_alvo_desconhecido",
+        "'toante'",
+        "'identica'",
+        "'mesma_raiz'",
+        "'sem_rima'",
+    ] {
+        assert!(js.contains(esperado), "app.js sem consumo de {esperado}");
+    }
 }
