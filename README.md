@@ -33,6 +33,23 @@ cargo build --release --target x86_64-unknown-linux-musl
 cd site && python3 -m http.server 8080
 ```
 
+## Gabarito canônico
+
+`site/gabarito.json` é cópia fiel do corpus do motor
+(`tests/corpus/gabarito_canonico.json` no repositório `joaju-lirica`),
+sem edição manual. Para re-sincronizar após um bump do motor:
+
+```bash
+git -C ../joaju-lirica fetch origin
+git -C ../joaju-lirica show origin/main:tests/corpus/gabarito_canonico.json > site/gabarito.json
+```
+
+Depois atualize as contagens em `site/index.html`, `site/docs/` e nos
+testes de sincronização (`tests/gabarito_site_sync_tests.rs`,
+`tests/wasm_api.rs`). Corpus atual: 67 poemas, 681 versos e 125
+mutações (joaju-lirica 1.0.1-dev.14), só textos em domínio público ou
+dedicados a ele.
+
 ---
 
 Feito com amor travesti por [Lumen Pink](https://lumen.pink).

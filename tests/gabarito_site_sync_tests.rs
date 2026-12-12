@@ -12,8 +12,22 @@ fn test_site_gabarito_sync_count_and_pieces() {
         .expect("gabarito deve ser um array JSON");
     assert_eq!(
         array.len(),
-        61,
-        "site/gabarito.json deve conter exatamente 61 poemas após expansão canônica"
+        67,
+        "site/gabarito.json deve conter exatamente 67 poemas (corpus joaju-lirica 1.0.1-dev.14)"
+    );
+
+    let total_versos: usize = array
+        .iter()
+        .map(|p| {
+            p.get("versos_esperados")
+                .and_then(|v| v.as_array())
+                .map(|v| v.len())
+                .unwrap_or(0)
+        })
+        .sum();
+    assert_eq!(
+        total_versos, 681,
+        "site/gabarito.json deve somar 681 versos esperados"
     );
 
     let ids: Vec<&str> = array
@@ -22,12 +36,12 @@ fn test_site_gabarito_sync_count_and_pieces() {
         .collect();
 
     assert!(
-        ids.contains(&"cordel_pavao_misterioso"),
-        "Falta Romance do Pavão Misterioso no site/gabarito.json"
+        ids.contains(&"leandro_cavalo_defecava_dinheiro"),
+        "Falta a sextilha de Leandro Gomes de Barros no site/gabarito.json"
     );
     assert!(
-        ids.contains(&"pajada_gaucha_pampa"),
-        "Falta Pajada Gaúcha no site/gabarito.json"
+        ids.contains(&"leandro_doze_pares_decima"),
+        "Falta a décima de Leandro Gomes de Barros no site/gabarito.json"
     );
     assert!(
         ids.contains(&"galope_beira_mar_calunga"),
@@ -38,13 +52,27 @@ fn test_site_gabarito_sync_count_and_pieces() {
         "Falta Augusto dos Anjos no site/gabarito.json"
     );
     assert!(
-        ids.contains(&"cruz_sousa_carceres"),
+        ids.contains(&"cruz_sousa_sideracoes"),
         "Falta Cruz e Sousa no site/gabarito.json"
     );
     assert!(
         ids.contains(&"sentinelas_fonotaticos_fronteira"),
         "Falta matriz de sentinelas fonotáticos no site/gabarito.json"
     );
+
+    for removido in [
+        "vinicius_fidelidade",
+        "vinicius_separacao",
+        "profana_shakespeariano",
+        "cordel_pavao_misterioso",
+        "campos_tabacaria_abertura",
+        "ze_limeira_martelo",
+    ] {
+        assert!(
+            !ids.contains(&removido),
+            "{removido} não deve estar no corpus publicado (licenciamento/saneamento 2026-12-12)"
+        );
+    }
 
     let mut total_mutacoes = 0;
     for p in array {
@@ -53,8 +81,8 @@ fn test_site_gabarito_sync_count_and_pieces() {
         }
     }
     assert!(
-        total_mutacoes >= 106,
-        "site/gabarito.json deve conter pelo menos 106 mutações declarativas, encontrou {}",
+        total_mutacoes == 125,
+        "site/gabarito.json deve conter exatamente 125 mutações declarativas, encontrou {}",
         total_mutacoes
     );
 }
@@ -78,21 +106,21 @@ fn test_site_gabarito_html_documentation() {
     let html = fs::read_to_string("site/docs/gabarito.html")
         .expect("site/docs/gabarito.html deve existir");
     assert!(
-        html.contains("61 obras-primas"),
-        "site/docs/gabarito.html deve citar 61 obras-primas"
+        html.contains("67 obras canônicas"),
+        "site/docs/gabarito.html deve citar 67 obras canônicas"
     );
     assert!(
-        html.contains("106 mutações declarativas"),
-        "site/docs/gabarito.html deve citar 106 mutações declarativas"
+        html.contains("125 mutações declarativas"),
+        "site/docs/gabarito.html deve citar 125 mutações declarativas"
     );
     assert!(
-        !html.contains("51 poemas"),
-        "site/docs/gabarito.html não deve conter resquícios de 51 poemas"
+        !html.contains("61 poemas"),
+        "site/docs/gabarito.html não deve conter resquícios de 61 poemas"
     );
 }
 
 #[test]
-fn test_mutacao_e_limites_novas_pecas_regionais_e_fonotaticas() {
+fn test_exemplo_camoes_classifica_heroico_com_motor_novo() {
     use lirica::escandir;
 
     let json_content =
@@ -100,37 +128,37 @@ fn test_mutacao_e_limites_novas_pecas_regionais_e_fonotaticas() {
     let gabarito: Vec<serde_json::Value> =
         serde_json::from_str(&json_content).expect("site/gabarito.json deve ser um JSON válido");
 
-    let pavao = gabarito
+    let camoes = gabarito
         .iter()
-        .find(|p| p["id"] == "cordel_pavao_misterioso")
-        .expect("Pavão Misterioso deve estar no gabarito");
-    let pavao_texto = pavao["texto"].as_str().expect("texto do cordel");
-    let pavao_saida = escandir(pavao_texto, "visual", false, false, true, true);
-    let pavao_web: serde_json::Value = serde_json::from_str(&pavao_saida).unwrap();
-    let forma = &pavao_web["forma_poetica"];
+        .find(|p| p["id"] == "camoes_amor_e_fogo")
+        .expect("Soneto de Camões deve estar no gabarito");
+    let texto = camoes["texto"].as_str().expect("texto do soneto");
+    let saida = escandir(texto, "visual", true, false, true, true);
+    let web: serde_json::Value = serde_json::from_str(&saida).unwrap();
+    let versos = web["versos"].as_array().expect("versos na análise");
+    assert_eq!(versos.len(), 14, "soneto deve ter 14 versos");
     assert_eq!(
-        forma["confianca_percentual"], 100,
-        "Pavão Misterioso puro deve atingir 100% de confiança"
+        versos[0]["classificacao"], "Decassílabo Heroico",
+        "primeiro verso do Camões deve ser Heroico, não Martelo"
     );
-    assert_eq!(
-        forma["nome"], "Sextilha de Cordel",
-        "Forma reconhecida deve ser Sextilha de Cordel"
-    );
-
-    let pajada = gabarito
+    let heroicos = versos
         .iter()
-        .find(|p| p["id"] == "pajada_gaucha_pampa")
-        .expect("Pajada Gaúcha deve estar no gabarito");
-    let pajada_texto = pajada["texto"].as_str().expect("texto da pajada");
-    let pajada_saida = escandir(pajada_texto, "visual", false, false, true, true);
-    let pajada_web: serde_json::Value = serde_json::from_str(&pajada_saida).unwrap();
-    let pajada_forma = &pajada_web["forma_poetica"];
+        .filter(|v| v["classificacao"] == "Decassílabo Heroico")
+        .count();
     assert!(
-        pajada_forma["confianca_percentual"].as_u64().unwrap() >= 95,
-        "Pajada Gaúcha pura deve atingir pelo menos 95% de confiança"
+        heroicos >= 11,
+        "soneto do Camões deve ser predominantemente Heroico (obtido {heroicos}/14)"
+    );
+    let martelos = versos
+        .iter()
+        .filter(|v| v["classificacao"] == "Decassílabo Martelo")
+        .count();
+    assert_eq!(
+        martelos, 0,
+        "nenhum verso do soneto heroico do Camões deve sair Martelo (veto de tônica na 5ª)"
     );
     assert_eq!(
-        pajada_forma["nome"], "Pajada Gaúcha (Décima Campeira)",
-        "Forma reconhecida deve ser Pajada Gaúcha (Décima Campeira)"
+        web["forma_poetica"]["nome"], "Soneto Italiano (Petrarquiano)",
+        "forma do exemplo deve ser o soneto italiano"
     );
 }

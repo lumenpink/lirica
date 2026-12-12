@@ -8,9 +8,9 @@
  * este lugar: basta trocar este objeto, nenhum outro arquivo conhece o
  * texto do exemplo.
  *
- * Nota conhecida: o classificador do motor hoje rotula um verso deste
- * soneto como decassílabo martelo (correção em joaju-lirica#27). Isso é
- * bug do motor, não do exemplo, e não deve ser mascarado aqui.
+ * Com o motor joaju-lirica 1.0.1-dev.13, o soneto classifica
+ * predominantemente como decassílabo heroico (11 de 14 versos;
+ * correção do classificador em joaju-lirica#27).
  */
 export const EXEMPLO_PADRAO = {
   id: 'exemplo-padrao-camoes-amor-e-fogo',

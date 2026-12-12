@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Motor joaju-lirica atualizado para 1.0.1-dev.13 (tônica em clíticos e classificador de metro por padrão) e gabarito re-sincronizado com o corpus saneado: 62 poemas, 628 versos e 125 mutações, só domínio público. Exemplos do catálogo sem Vinicius, Pavão Misterioso e Jayme Caetano Braun, substituídos por Florbela Espanca e Leandro Gomes de Barros.
+
 ## [1.0.0] - 2026-11-16
 
 ### Changed
