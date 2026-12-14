@@ -118,6 +118,15 @@
 
   <script>
     let gabaritoData = [];
+
+    // Mesma regra do site principal (site/escape.js, ticket #63):
+    // dado do gabarito.json nunca entra cru em innerHTML. Página
+    // clássica, sem módulos — a função é replicada aqui de propósito.
+    function escapeHTML(valor) {
+      if (valor === null || valor === undefined) return '';
+      const entidades = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(valor).replace(/[&<>"']/g, (c) => entidades[c]);
+    }
     async function carregarGabarito() {
       try {
         const resp = await fetch('../gabarito.json');
@@ -138,14 +147,14 @@
 
       lista.forEach(p => {
         const tr = document.createElement('tr');
-        const metroStr = p.metro_esperado ? `${p.metro_esperado} sílabas` : '<span class="badge-status-var">Variável / Livre</span>';
-        const formaStr = p.forma_esperada || 'Livre / Estrofe Tradicional';
+        const metroStr = p.metro_esperado ? `${escapeHTML(p.metro_esperado)} sílabas` : '<span class="badge-status-var">Variável / Livre</span>';
+        const formaStr = escapeHTML(p.forma_esperada || 'Livre / Estrofe Tradicional');
         const hasMutacoes = p.mutacoes && p.mutacoes.length > 0;
         
         tr.innerHTML = `
-          <td><code>${p.id}</code></td>
+          <td><code>${escapeHTML(p.id)}</code></td>
           <td>
-            <strong>${p.titulo}</strong>
+            <strong>${escapeHTML(p.titulo)}</strong>
             ${hasMutacoes ? `
               <details class="mutacoes-accordion">
                 <summary class="badge-mutacoes">⚡ ${p.mutacoes.length} mutações / contra-provas</summary>
@@ -162,12 +171,12 @@
                     <tbody>
                       ${p.mutacoes.map(m => `
                         <tr>
-                          <td><code>${m.id}</code></td>
-                          <td><span class="badge-mutacao-tipo ${m.tipo}">${m.tipo}</span></td>
-                          <td>${m.descricao}</td>
+                          <td><code>${escapeHTML(m.id)}</code></td>
+                          <td><span class="badge-mutacao-tipo ${escapeHTML(m.tipo)}">${escapeHTML(m.tipo)}</span></td>
+                          <td>${escapeHTML(m.descricao)}</td>
                           <td>
                             <strong>${m.expectativa.nota_min != null ? m.expectativa.nota_min + '%' : ''} ${m.expectativa.nota_max != null ? 'a ' + m.expectativa.nota_max + '%' : ''}</strong>
-                            ${m.expectativa.observacoes_obrigatorias && m.expectativa.observacoes_obrigatorias.length > 0 ? `<br><span class="obs-tag">Alerta: ${m.expectativa.observacoes_obrigatorias.join(', ')}</span>` : ''}
+                            ${m.expectativa.observacoes_obrigatorias && m.expectativa.observacoes_obrigatorias.length > 0 ? `<br><span class="obs-tag">Alerta: ${m.expectativa.observacoes_obrigatorias.map(escapeHTML).join(', ')}</span>` : ''}
                           </td>
                         </tr>
                       `).join('')}
@@ -177,14 +186,19 @@
               </details>
             ` : ''}
           </td>
-          <td>${p.autor}</td>
-          <td>${p.epoca}</td>
+          <td>${escapeHTML(p.autor)}</td>
+          <td>${escapeHTML(p.epoca)}</td>
           <td>${metroStr}</td>
           <td>${formaStr}</td>
           <td>
-            <button class="btn-test-in-lab" onclick="testarNoLab('${p.id}')">Testar no Lab</button>
+            <button class="btn-test-in-lab" data-id="${escapeHTML(p.id)}">Testar no Lab</button>
           </td>
         `;
+        // Sem onclick inline com id interpolado: o id vai em data-id
+        // (atributo comum) e o clique é ligado aqui (ticket #63).
+        tr.querySelector('.btn-test-in-lab').addEventListener('click', (e) => {
+          testarNoLab(e.currentTarget.dataset.id);
+        });
         tbody.appendChild(tr);
       });
     }

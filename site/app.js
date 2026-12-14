@@ -9,6 +9,13 @@ import init, {
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
 import { mapVersesToParsed } from './verse-sync.js?v=0.1.8';
+import { escapeHTML } from './escape.js?v=0.1.8';
+import {
+  gerarConteudoAuditoriaRima,
+  obterIcoHrefRima,
+  rotuloQualidade,
+  textoBadgePar,
+} from './rima-audit.js?v=0.1.8';
 import { LojaRascunhos, diffVersos } from './drafts.js?v=0.1.8';
 import { EXEMPLO_PADRAO } from './exemplo-padrao.js?v=0.1.8';
 
@@ -1018,7 +1025,10 @@ function abrirModalMetroContextual(vData, verseIndex) {
   const modalSub = modalLegenda.querySelector('.modal-subtitle');
 
   if (modalTitulo) {
-    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${info.icone}"></use></svg> ${info.nome}`;
+    // Ícone é marcação nossa; o nome do metro (rótulo vindo do
+    // contrato) entra como nó de texto, nunca como HTML (ticket #63).
+    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${info.icone}"></use></svg>`;
+    modalTitulo.append(document.createTextNode(` ${info.nome}`));
   }
   if (modalSub) {
     modalSub.textContent = `Diagnóstico métrico do verso ${verseIndex + 1} (${info.totalMetricas} sílabas poéticas):`;
@@ -1053,7 +1063,7 @@ function abrirModalMetroContextual(vData, verseIndex) {
       <div class="meter-hero">
         <span class="meter-hero-icon"><svg class="ico-svg-lg"><use href="${info.icone}"></use></svg></span>
         <div class="meter-hero-text">
-          <h3>${info.nome}</h3>
+          <h3>${escapeHTML(info.nome)}</h3>
           <span class="meter-hero-count">${info.totalMetricas} sílabas poéticas</span>
         </div>
       </div>
@@ -1090,52 +1100,11 @@ function abrirModalMetroContextual(vData, verseIndex) {
   if (btnFecharModalLegenda) btnFecharModalLegenda.focus();
 }
 
-// Rótulos e glifos de rima casados pelo código estável
-// qualidade.codigo do contrato; o grau epistêmico
-// (confirmada/provavel/indeterminada) é exibido junto do veredito.
-const ROTULOS_QUALIDADE = {
-  rica: 'Rica',
-  pobre: 'Pobre',
-  preciosa: 'Preciosa',
-  rara: 'Rara',
-  provavel_rica: 'Provável Rica',
-  provavel_pobre: 'Provável Pobre',
-  indeterminada: 'Indeterminada',
-  // Códigos explícitos do schema 1.1: par que não é rima consoante
-  // não vira pobre/rica por aproximação.
-  identica: 'Idêntica',
-  mesma_raiz: 'Mesma raiz',
-  toante: 'Toante',
-  sem_rima: 'Sem rima',
-};
-
-const ROTULOS_GRAU = {
-  confirmada: 'confirmada',
-  provavel: 'provável',
-  indeterminada: 'indeterminada',
-};
-
-function rotuloQualidade(par) {
-  const codigo = par && par.qualidade ? par.qualidade.codigo : '';
-  return ROTULOS_QUALIDADE[codigo] || codigo || 'Rima';
-}
-
-function obterIcoHrefRima(codigo) {
-  switch (codigo) {
-    case 'rica': return '#ico-rima-rica';
-    case 'pobre': return '#ico-rima-pobre';
-    case 'preciosa': return '#ico-rima-preciosa';
-    case 'rara': return '#ico-rima-rara';
-    case 'toante': return '#ico-rima-toante';
-    case 'provavel_pobre':
-    case 'provavel_rica':
-    case 'identica':
-    case 'mesma_raiz':
-    case 'sem_rima':
-    case 'indeterminada': return '#ico-rima-indeterminada';
-    default: return '#ico-rima-pobre';
-  }
-}
+// Rótulos, glifos e o HTML da auditoria de rimas moram em
+// rima-audit.js (módulo puro e testado): ROTULOS_QUALIDADE,
+// ROTULOS_GRAU, rotuloQualidade, obterIcoHrefRima,
+// gerarConteudoAuditoriaRima e textoBadgePar — com escape sistemático
+// dos dados do poema que entram no HTML (ticket #63).
 
 function abrirModalRimaContextual(par, qualLabel, verseIndex) {
   if (!modalLegenda) return;
@@ -1151,7 +1120,10 @@ function abrirModalRimaContextual(par, qualLabel, verseIndex) {
 
   if (modalTitulo) {
     const icoHref = obterIcoHrefRima(par.qualidade.codigo);
-    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${icoHref}"></use></svg> Rima ${qualLabel || rotuloQualidade(par)} • Verso ${verseIndex + 1}`;
+    // Ícone é marcação nossa; o rótulo (que pode cair no código cru do
+    // contrato) entra como nó de texto, nunca como HTML (ticket #63).
+    modalTitulo.innerHTML = `<svg class="ico-svg"><use href="${icoHref}"></use></svg>`;
+    modalTitulo.append(document.createTextNode(` Rima ${qualLabel || rotuloQualidade(par)} • Verso ${verseIndex + 1}`));
   }
   if (modalSub) {
     modalSub.textContent = `Avaliação morfológica e acústica do par rimante:`;
@@ -1360,7 +1332,15 @@ function renderExemplosGrid(filtro = '') {
   });
 
   if (filtrados.length === 0) {
-    gridExemplos.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">Nenhum exemplo poético encontrado para "<strong>${filtro}</strong>".</div>`;
+    // O filtro é texto digitado pela usuária: entra via textContent,
+    // nunca interpolado em innerHTML (ticket #63).
+    const vazioEl = document.createElement('div');
+    vazioEl.style.cssText = 'grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;';
+    vazioEl.append('Nenhum exemplo poético encontrado para "');
+    const filtroEl = document.createElement('strong');
+    filtroEl.textContent = filtro;
+    vazioEl.append(filtroEl, '".');
+    gridExemplos.appendChild(vazioEl);
     return;
   }
 
@@ -1758,7 +1738,14 @@ function updateStats(webData) {
     formIcon.textContent = '❦';
 
     if (forma.observacoes && forma.observacoes.length > 0) {
-      formAlerts.innerHTML = forma.observacoes.map(o => `<div>${o}</div>`).join('');
+      // Observações vêm do contrato (prosa do motor sobre o poema):
+      // entram como texto, uma div por observação (ticket #63).
+      formAlerts.innerHTML = '';
+      forma.observacoes.forEach(o => {
+        const obsEl = document.createElement('div');
+        obsEl.textContent = o;
+        formAlerts.appendChild(obsEl);
+      });
       formAlerts.style.display = 'flex';
     } else {
       formAlerts.style.display = 'none';
@@ -1941,10 +1928,10 @@ function populateStanzaHeaderBlock(block, stanzaIdx, webData, canDelete, onDelet
       }
 
       btn.classList.add(qualityClass);
-      const grauTexto = par.qualidade.grau && par.qualidade.grau !== 'confirmada'
-        ? ` (grau ${ROTULOS_GRAU[par.qualidade.grau] || par.qualidade.grau})`
-        : '';
-      btn.innerHTML = `${icon}${qualLabel}${grauTexto}: ${par.tokens[0]} × ${par.tokens[1]}`;
+      // O ícone é marcação nossa; rótulo, grau e tokens são dados do
+      // poema e entram como nó de texto, nunca como HTML (ticket #63).
+      btn.innerHTML = icon;
+      btn.append(document.createTextNode(textoBadgePar(par, qualLabel)));
 
       if (par.eh_cliche) {
         const cTag = document.createElement('span');
@@ -2022,41 +2009,9 @@ function createStanzaHeaderBlock(stanzaIdx, webData, canDelete, onDelete) {
   return block;
 }
 
-function gerarConteudoAuditoriaRima(par, qualLabel) {
-  const c1 = Array.isArray(par.classes_morfologicas?.[0]) && par.classes_morfologicas[0].length > 0
-    ? par.classes_morfologicas[0].join(' / ').toLowerCase()
-    : 'vocábulo';
-  const c2 = Array.isArray(par.classes_morfologicas?.[1]) && par.classes_morfologicas[1].length > 0
-    ? par.classes_morfologicas[1].join(' / ').toLowerCase()
-    : 'vocábulo';
-
-  const rotulo = qualLabel || rotuloQualidade(par);
-  const icoHref = obterIcoHrefRima(par.qualidade.codigo);
-  const grau = par.qualidade.grau
-    ? ROTULOS_GRAU[par.qualidade.grau] || par.qualidade.grau
-    : '';
-
-  return `
-    <div class="audit-card-header">
-      <span class="audit-card-title"><svg class="ico-svg"><use href="${icoHref}"></use></svg> Rima ${rotulo} • v${par.versos[0]} × v${par.versos[1]}</span>
-      <button type="button" class="btn-close-audit" aria-label="Fechar">&times;</button>
-    </div>
-    <div class="audit-card-body">
-      <div class="audit-card-row confrontation-row">
-        <strong class="token-item">${par.tokens[0]}</strong> <span class="pos-item">(${c1})</span>
-        <span class="confrontation-sep">×</span>
-        <strong class="token-item">${par.tokens[1]}</strong> <span class="pos-item">(${c2})</span>
-      </div>
-      ${grau ? `<p class="audit-grau-text">Grau epistêmico do veredito: <strong>${grau}</strong>${par.qualidade.detalhe ? ` — ${par.qualidade.detalhe}` : ''}</p>` : ''}
-      <p class="audit-prose-text">${par.explicacao_prosa || 'Rima avaliada pelo motor morfológico.'}</p>
-      ${par.eh_cliche ? `
-        <div class="audit-cliche-alert">
-          <strong><svg class="ico-svg"><use href="#ico-cliche"></use></svg> Clichê Lírico:</strong> ${par.motivo_cliche || 'Par desgastado pelo uso exaustivo na tradição lírica.'}
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
+// gerarConteudoAuditoriaRima mora em rima-audit.js, com escape
+// sistemático dos dados do par (tokens, prosa, detalhe, motivo de
+// clichê) que entram no template (ticket #63).
 
 function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, metroAlvo = null) {
   let webData = null;
@@ -2108,7 +2063,13 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
 
       if (verseIsCliche) {
         rhymeBadge.classList.add('is-cliche');
-        rhymeBadge.innerHTML = `${vData.rima.letra} <span class="ico-cliche"><svg class="ico-svg"><use href="#ico-cliche"></use></svg></span>`;
+        // A letra do esquema é dado do contrato: entra como texto; só
+        // o ícone (marcação nossa) usa innerHTML (ticket #63).
+        rhymeBadge.textContent = `${vData.rima.letra} `;
+        const icoCliche = document.createElement('span');
+        icoCliche.className = 'ico-cliche';
+        icoCliche.innerHTML = '<svg class="ico-svg"><use href="#ico-cliche"></use></svg>';
+        rhymeBadge.appendChild(icoCliche);
         rhymeBadge.title = `Rima: ${vData.rima.letra} (Clichê lírico: ${clicheMotivo}) • Clique/toque para ver o diagnóstico`;
       } else {
         rhymeBadge.textContent = vData.rima.letra;
@@ -2131,7 +2092,13 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
     const metroRotulo = vData.metro ? vData.metro.rotulo : 'Forma Livre';
     const metroCodigo = vData.metro ? vData.metro.codigo : 'forma_livre';
     meterBadge.title = `${metroRotulo} (${vData.total_metricas} sílabas métricas)${vData.override_aplicado ? ' • tônicas manuais (override)' : ''} • Clique/toque para ver detalhes do metro`;
-    meterBadge.innerHTML = `${vData.total_metricas} <span class="ico"><svg class="ico-svg"><use href="${glifo_metro(metroCodigo)}"></use></svg></span>`;
+    // A contagem é dado do contrato: entra como texto; só o ícone
+    // (marcação nossa, glifo casado por código) usa innerHTML (#63).
+    meterBadge.textContent = `${vData.total_metricas} `;
+    const icoMetro = document.createElement('span');
+    icoMetro.className = 'ico';
+    icoMetro.innerHTML = `<svg class="ico-svg"><use href="${glifo_metro(metroCodigo)}"></use></svg>`;
+    meterBadge.appendChild(icoMetro);
     vincularBadgeMetro(meterBadge, vData, lineNum);
     colRight.appendChild(meterBadge);
 
