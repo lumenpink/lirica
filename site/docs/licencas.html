@@ -48,7 +48,7 @@
     <section class="doc-section">
       <h2>⚖️ Auditoria de Direitos Autorais do Corpus</h2>
       <p>
-        O <strong>Lírica</strong> e a biblioteca <code>joaju-lirica</code> são distribuídos sob a licença de código aberto <strong>Apache-2.0</strong>. O corpus literário utilizado para testes métricos e benchmarking analítico divide-se em duas categorias estritas de conformidade com a legislação autoral:
+        O código do <strong>Lírica</strong> e da biblioteca <code>joaju-lirica</code> é distribuído sob a licença de código aberto <strong>Apache-2.0</strong>; o léxico morfológico embutido no motor carrega termos próprios, detalhados na seção sobre a LGPLLR abaixo. O corpus literário utilizado para testes métricos e benchmarking analítico divide-se em duas categorias estritas de conformidade com a legislação autoral:
       </p>
 
       <div class="legal-box">
@@ -66,6 +66,25 @@
         <strong>2. Sem textos sob direitos patrimoniais vigentes:</strong>
         <p>
           Poemas de autores falecidos após 1955 sem licença explícita foram removidos do corpus canônico em 2026-12-12 e substituídos por textos em domínio público conferidos em fonte. O gabarito publicado aqui reproduz o corpus do motor <code>joaju-lirica</code> (<code>tests/corpus/gabarito_canonico.json</code>), cuja auditoria de licenciamento, com a fonte de cada texto, fica em <code>docs/corpus-licensing.md</code> naquele repositório.
+        </p>
+      </div>
+    </section>
+
+    <section class="doc-section">
+      <h2>📚 Léxico Morfológico e a LGPLLR (DELAS/Unitex-PB)</h2>
+      <p>
+        Para julgar a qualidade das rimas, o motor <code>joaju-lirica</code> embute um léxico morfológico (forma da palavra → classe gramatical) compilado a partir de um conjunto de dados derivado. Esse conjunto mistura fontes com licenças diferentes:
+      </p>
+      <div class="legal-box">
+        <strong>DELAS / Unitex-PB (NILC/USP) — LGPLLR:</strong>
+        <p>
+          Parte dos dados deriva do dicionário <strong>DELAS</strong> do projeto <strong>Unitex-PB</strong> (NILC, ICMC/USP), distribuído sob a <strong>Lesser General Public License for Linguistic Resources (LGPLLR)</strong>. A porção derivada do DELAS, e o conjunto de dados como obra baseada nela, são distribuídos sob os termos da LGPLLR, com atribuição ao projeto Unitex-PB. O texto integral da licença e o aviso de atribuição acompanham o motor em <code>LICENSES/LGPLLR.txt</code> e <code>LICENSES/NOTICE-lexicon.md</code> no repositório do <code>joaju-lirica</code>, e a fonte do conjunto de dados está commitada lá em <code>scripts/lexicon_entries.tsv</code>, com as revisões das fontes fixadas e a proveniência documentada em <code>docs/lexicon-provenance.md</code>.
+        </p>
+      </div>
+      <div class="legal-box" style="border-left-color: var(--accent-gold);">
+        <strong>MorphoBr e tabelas do projeto — Apache-2.0:</strong>
+        <p>
+          As formas flexionadas vêm do <strong>MorphoBr</strong> (Alencar, Cuconato &amp; Rademaker, 2018), distribuído sob Apache-2.0, e as tabelas curadas e o pipeline de geração são do próprio projeto, também Apache-2.0. Isso não relicencia o conjunto de dados: quem redistribuir o léxico, inclusive embutido no WebAssembly desta página, deve manter o aviso e o texto da LGPLLR junto dele.
         </p>
       </div>
     </section>
