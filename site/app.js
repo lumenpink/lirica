@@ -5,7 +5,7 @@ import init, {
   carregar_exemplos,
   versao,
   versao_motor,
-  gerar_card_svg,
+  gerar_card_svg_contrato,
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
 import { mapVersesToParsed } from './verse-sync.js?v=0.1.8';
@@ -107,6 +107,34 @@ function registrarProveniencia(webData) {
     };
     versaoMotorAtual = webData.engine_version;
   }
+}
+
+// Erro da análise atual (ticket #55): quando o contrato devolve erro,
+// a falha aparece como diagnóstico visível — nunca disfarçada de
+// resultado ("Forma Livre 100%") — e nenhuma exportação sai a partir
+// dela. `definirErroAnalise` é o ponto único que registra e exibe.
+let erroAnaliseAtual = null;
+
+function definirErroAnalise(erro) {
+  erroAnaliseAtual = erro && erro.codigo ? erro : null;
+  const mensagem = erroAnaliseAtual
+    ? `A análise falhou (${erroAnaliseAtual.codigo}): ${erroAnaliseAtual.mensagem || 'erro desconhecido'}`
+    : '';
+  ['erro-analise', 'erro-exportacao'].forEach((id) => {
+    const elm = document.getElementById(id);
+    if (elm) {
+      elm.hidden = !erroAnaliseAtual;
+      elm.textContent = mensagem;
+    }
+  });
+}
+
+// Guarda das exportações: com erro de análise ativo, exportar está
+// bloqueado e o motivo fica visível (banner da tela e/ou do modal).
+function exportacaoBloqueadaPorErro() {
+  if (!erroAnaliseAtual) return false;
+  definirErroAnalise(erroAnaliseAtual);
+  return true;
 }
 
 function atualizarIndicadorSalvamento(estado) {
@@ -690,8 +718,6 @@ function popularEscoposEstrofes() {
 
 function renderizarCardSVGAtual() {
   const poemText = verses.join('\n');
-  const titulo = inputTitulo ? inputTitulo.value : '';
-  const autor = inputAutor ? inputAutor.value : '';
   const tema = selectCardTema ? selectCardTema.value : 'manuscrito';
   const estrofeIdx = selectCardEscopo ? parseInt(selectCardEscopo.value, 10) : -1;
   const incluirMetricas = chkCardMetricas ? chkCardMetricas.checked : true;
@@ -700,18 +726,15 @@ function renderizarCardSVGAtual() {
   const castilho = chkCastilho ? chkCastilho.checked : false;
   const rima = chkRima ? chkRima.checked : true;
 
-  if (typeof gerar_card_svg === 'function') {
-    return gerar_card_svg(
-      poemText,
-      titulo,
-      autor,
+  // O card recebe a MESMA entrada do contrato da tela — toggles e
+  // metro-alvo incluídos (ticket #55): antes ele era gerado por flags
+  // sem o alvo e o rodapé lia um metro_alvo sempre vazio.
+  if (typeof gerar_card_svg_contrato === 'function') {
+    return gerar_card_svg_contrato(
+      montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo: obterMetroAlvo() }),
       tema,
       estrofeIdx,
-      incluirMetricas,
-      pontuacao,
-      dierese,
-      castilho,
-      rima
+      incluirMetricas
     );
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200"><text x="300" y="100" text-anchor="middle">Carregando motor WASM...</text></svg>';
@@ -724,6 +747,7 @@ function atualizarCardPreview() {
 }
 
 function baixarCardSVG() {
+  if (exportacaoBloqueadaPorErro()) return;
   const svgMarkup = renderizarCardSVGAtual();
   const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -760,6 +784,7 @@ function converterSVGParaCanvas(svgMarkup, scale = 2) {
 }
 
 async function baixarCardPNG() {
+  if (exportacaoBloqueadaPorErro()) return;
   try {
     const svgMarkup = renderizarCardSVGAtual();
     const canvas = await converterSVGParaCanvas(svgMarkup, 2);
@@ -780,6 +805,7 @@ async function baixarCardPNG() {
 }
 
 async function copiarCardImagem() {
+  if (exportacaoBloqueadaPorErro()) return;
   try {
     const svgMarkup = renderizarCardSVGAtual();
     const canvas = await converterSVGParaCanvas(svgMarkup, 2);
@@ -805,12 +831,34 @@ async function copiarCardImagem() {
 }
 
 function baixarDocumentoTypst() {
+  if (exportacaoBloqueadaPorErro()) return;
   const poemText = verses.join('\n');
-  const titulo = inputTitulo ? inputTitulo.value : '';
-  const autor = inputAutor ? inputAutor.value : '';
+  const pontuacao = chkPontuacao ? chkPontuacao.checked : false;
+  const dierese = chkDierese ? chkDierese.checked : false;
+  const castilho = chkCastilho ? chkCastilho.checked : false;
+  const rima = chkRima ? chkRima.checked : true;
+
+  // O documento Typst nasce da MESMA entrada do contrato da tela —
+  // toggles e metro-alvo incluídos (ticket #55): antes esta função
+  // analisava com a config padrão do motor e carimbava essa
+  // proveniência como se fosse a da análise exibida.
   const typstDoc = typeof exportar_documento_typst === 'function'
-    ? exportar_documento_typst(poemText, titulo, autor)
+    ? exportar_documento_typst(
+        montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo: obterMetroAlvo() }),
+      )
     : poemText;
+
+  // Falha de análise volta como JSON de erro do contrato, não como
+  // documento: nada é baixado e o motivo fica visível (ticket #55).
+  if (typstDoc.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(typstDoc);
+      if (parsed && parsed.erro) {
+        definirErroAnalise(parsed.erro);
+        return;
+      }
+    } catch (_) {}
+  }
 
   const blob = new Blob([typstDoc], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -1725,8 +1773,19 @@ function updateStats(webData) {
     }
   }
 
-  // Top Dashboard: Poetic Form Card (forma.codigo do contrato)
-  if (webData && webData.forma) {
+  // Top Dashboard: Poetic Form Card (forma.codigo do contrato).
+  // Com erro de análise, o cartão mostra a falha — nunca o padrão
+  // "Forma Livre 100%", que apresentaria erro como resultado (#55).
+  if (erroAnaliseAtual) {
+    formName.textContent = 'Erro de análise';
+    formScoreBadge.textContent = '—';
+    formScoreBadge.className = 'score-badge low';
+    formDesc.textContent = `O motor não conseguiu analisar o texto (${erroAnaliseAtual.codigo}): ${erroAnaliseAtual.mensagem || ''}`;
+    formStructureTag.textContent = 'Estrutura: —';
+    formPatternTag.textContent = 'Corrija o texto e a análise volta';
+    formAlerts.style.display = 'none';
+    formIcon.textContent = '❦';
+  } else if (webData && webData.forma) {
     const forma = webData.forma;
     formName.textContent = forma.nome;
     formScoreBadge.textContent = `${forma.confianca_percentual}%`;
@@ -2028,12 +2087,21 @@ function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, metro
         webData = data;
         parsed = data.versos;
         registrarProveniencia(data);
+        definirErroAnalise(null);
       } else if (data && data.erro) {
-        console.warn('Contrato de análise:', data.erro.codigo, data.erro.mensagem);
+        // Erro do contrato é diagnóstico visível (ticket #55), não
+        // só console: a tela mostra a falha e as exportações travam.
+        definirErroAnalise(data.erro);
       }
     } catch (e) {
       console.error('Falha de escansão:', e);
+      definirErroAnalise({
+        codigo: 'falha_escansao',
+        mensagem: e && e.message ? e.message : String(e),
+      });
     }
+  } else {
+    definirErroAnalise(null);
   }
   return { webData, parsed };
 }
@@ -2442,6 +2510,7 @@ function focusVerse(index) {
 async function copiarAnalise() {
   const poemText = verses.join('\n');
   if (!poemText.trim()) return;
+  if (exportacaoBloqueadaPorErro()) return;
 
   const modo = selectModo.value;
   const castilho = chkCastilho.checked;

@@ -13,7 +13,9 @@
 //! por substring de rótulo.
 
 use joaju_lirica::contract::Analise;
-use joaju_lirica::{analisar_entrada, analisar_json, AnaliseConfig, AnaliseInput, SCHEMA_VERSION};
+use joaju_lirica::{
+    analisar_entrada, analisar_json, escapar_typst, AnaliseConfig, AnaliseInput, SCHEMA_VERSION,
+};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -287,12 +289,16 @@ fn render_painel_contrato(analise: &Analise) -> String {
 }
 
 fn render_typst_contrato(analise: &Analise) -> String {
+    // Título, autor, verso, rima e rótulo são texto do usuário/poema:
+    // escapados com a mesma função do motor (joaju#31), para `]`, `#`,
+    // `$`, `{`, `}` não quebrarem o documento nem injetarem marcação
+    // Typst na exportação da interface (ticket #55).
     let mut typst = String::new();
     if let Some(titulo) = &analise.titulo {
-        typst.push_str(&format!("== {}\n", titulo));
+        typst.push_str(&format!("== {}\n", escapar_typst(titulo)));
     }
     if let Some(autor) = &analise.autor {
-        typst.push_str(&format!("_por {}_\n\n", autor));
+        typst.push_str(&format!("_por {}_\n\n", escapar_typst(autor)));
     }
 
     typst.push_str("#align(center)[\n#block(width: auto)[\n");
@@ -305,13 +311,17 @@ fn render_typst_contrato(analise: &Analise) -> String {
         let rima = verso.rima.as_ref().map(|r| r.letra.as_str()).unwrap_or("");
         typst.push_str(&format!(
             "  #grid(columns: (1fr, auto), align: (left, right), [{}], text(size: 8pt, fill: luma(120))[{} {} ({}s)])\n",
-            verso.original, rima, class, verso.total_metricas
+            escapar_typst(&verso.original),
+            escapar_typst(rima),
+            escapar_typst(class),
+            verso.total_metricas
         ));
     }
     typst.push_str("]\n]\n");
     typst
 }
 
+#[allow(clippy::too_many_arguments)]
 fn entrada_de_flags(
     texto: &str,
     titulo: &str,
@@ -320,6 +330,7 @@ fn entrada_de_flags(
     dierese: bool,
     castilho: bool,
     rima: bool,
+    metro_alvo: Option<&str>,
 ) -> AnaliseInput {
     AnaliseInput {
         texto: sanitizar_texto_escansao(texto),
@@ -338,10 +349,19 @@ fn entrada_de_flags(
             dierese_crescente: dierese,
             contagem_castilho: castilho,
             analisar_rima: rima,
-            metro_alvo: None,
+            metro_alvo: metro_alvo
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
         },
         overrides: Vec::new(),
     }
+}
+
+/// Versão da interface (arquivo `VERSION`, a mesma fonte de
+/// `versao()`), carimbada na proveniência das exportações.
+fn versao_lirica() -> String {
+    include_str!("../VERSION").trim().to_string()
 }
 
 fn escape_xml(s: &str) -> String {
@@ -424,7 +444,63 @@ impl CardTheme {
     }
 }
 
-/// Gera um card poético vetorial em formato SVG autocontido para compartilhamento e exportação.
+/// Gera um card poético vetorial em formato SVG autocontido para
+/// compartilhamento e exportação, a partir da entrada completa do
+/// contrato (texto, título, autor e config com metro-alvo): é o
+/// caminho da tela, para o card nunca divergir da análise exibida
+/// (ticket #55).
+#[wasm_bindgen]
+pub fn gerar_card_svg_contrato(
+    entrada_json: &str,
+    tema: &str,
+    estrofe_idx: i32,
+    incluir_metricas: bool,
+) -> String {
+    let entrada = match preparar_entrada(entrada_json) {
+        Ok(entrada) => entrada,
+        Err(_) => return svg_card_erro(tema),
+    };
+    // Se havia texto mas a sanitização o esvaziou (ex.: só cabeçalho
+    // Markdown ou só diretivas), a análise do contrato falha com
+    // `texto_vazio` — e a tela mostra esse erro. O card carimba a
+    // mesma falha, em vez de um "Nenhum verso" que a esconderia.
+    let texto_bruto = if entrada_json.trim_start().starts_with('{') {
+        serde_json::from_str::<serde_json::Value>(entrada_json)
+            .ok()
+            .and_then(|v| v["texto"].as_str().map(str::to_string))
+            .unwrap_or_default()
+    } else {
+        entrada_json.to_string()
+    };
+    if entrada.texto.trim().is_empty() && !texto_bruto.trim().is_empty() {
+        return svg_card_erro(tema);
+    }
+    gerar_card_svg_impl(
+        &entrada.texto.clone(),
+        entrada.titulo.as_deref().unwrap_or(""),
+        entrada.autor.as_deref().unwrap_or(""),
+        tema,
+        estrofe_idx,
+        incluir_metricas,
+        &entrada,
+    )
+}
+
+/// SVG de falha de análise do card: a falha aparece no próprio
+/// artefato exportado, nunca disfarçada de análise (ticket #55).
+fn svg_card_erro(tema: &str) -> String {
+    let theme = CardTheme::from_name(tema);
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 200\" width=\"600\" height=\"200\">\
+        <rect width=\"100%\" height=\"100%\" fill=\"{}\" stroke=\"{}\" stroke-width=\"2\" rx=\"12\"/>\
+        <text x=\"300\" y=\"105\" text-anchor=\"middle\" fill=\"{}\" font-family=\"Georgia, serif\" font-size=\"18\">Erro ao escandir poema</text>\
+        </svg>",
+        theme.bg, theme.border, theme.text_color
+    )
+}
+
+/// Atalho por flags (sem metro-alvo) sobre a mesma implementação do
+/// card; a tela usa `gerar_card_svg_contrato`.
 #[wasm_bindgen]
 #[allow(clippy::too_many_arguments)]
 pub fn gerar_card_svg(
@@ -438,6 +514,30 @@ pub fn gerar_card_svg(
     dierese: bool,
     castilho: bool,
     rima: bool,
+) -> String {
+    let entrada = entrada_de_flags(
+        texto, titulo, autor, pontuacao, dierese, castilho, rima, None,
+    );
+    gerar_card_svg_impl(
+        texto,
+        titulo,
+        autor,
+        tema,
+        estrofe_idx,
+        incluir_metricas,
+        &entrada,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn gerar_card_svg_impl(
+    texto: &str,
+    titulo: &str,
+    autor: &str,
+    tema: &str,
+    estrofe_idx: i32,
+    incluir_metricas: bool,
+    entrada: &AnaliseInput,
 ) -> String {
     let theme = CardTheme::from_name(tema);
 
@@ -453,8 +553,7 @@ pub fn gerar_card_svg(
 
     // Análise pelo contrato JSON do joaju-lirica (ticket #54): o card
     // só renderiza a resposta, casando por códigos estáveis.
-    let entrada = entrada_de_flags(texto, titulo, autor, pontuacao, dierese, castilho, rima);
-    let analise = match analisar_entrada(&entrada) {
+    let analise = match analisar_entrada(entrada) {
         Ok(a) => a,
         Err(_) => {
             return "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Erro ao escandir poema</text></svg>".to_string()
@@ -946,10 +1045,11 @@ pub fn gerar_card_svg(
         criterios.push(&metro_alvo_txt);
     }
     let criterios_txt = format!(
-        "Critérios: {}  •  joaju-lirica {}  •  schema {}",
+        "Critérios: {}  •  joaju-lirica {}  •  schema {}  •  lírica {}",
         criterios.join("  •  "),
         analise.engine_version,
-        analise.schema_version
+        analise.schema_version,
+        versao_lirica()
     );
     svg.push_str(&format!(
         "<text x=\"54\" y=\"{}\" class=\"criteria-txt\">{}</text>\n",
@@ -987,54 +1087,64 @@ pub fn gerar_card_svg(
 }
 
 /// Gera um documento Typst editorial completo e pronto para compilação.
-/// A análise vem do contrato do joaju-lirica com a configuração
-/// canônica; o cabeçalho registra a proveniência (motor, schema e
-/// config efetiva) da exportação.
+///
+/// Recebe a **mesma entrada do contrato que a tela usa** (texto,
+/// título, autor e config completa, com toggles e metro-alvo), para o
+/// documento nunca divergir da análise exibida: até o ticket #55 esta
+/// exportação analisava com `AnaliseConfig::default()` e carimbava a
+/// proveniência dessa config padrão, não a da tela. O cabeçalho
+/// registra a proveniência real (motor, schema, versão da interface e
+/// config efetiva da análise). Título e autor entram escapados
+/// (`escapar_typst` do motor).
+///
+/// Se a análise falha, devolve o JSON de erro estruturado do contrato
+/// (`{"erro":{codigo,mensagem}}`) em vez de um documento vazio
+/// silencioso: quem chama detecta o erro e bloqueia a exportação com
+/// o motivo visível (ticket #55).
 #[wasm_bindgen]
-pub fn exportar_documento_typst(texto: &str, titulo: &str, autor: &str) -> String {
-    let tit = if titulo.trim().is_empty() {
-        "Sem Título".to_string()
-    } else {
-        titulo.trim().to_string()
+pub fn exportar_documento_typst(entrada_json: &str) -> String {
+    let mut entrada = match preparar_entrada(entrada_json) {
+        Ok(entrada) => entrada,
+        Err(erro_json) => return erro_json,
     };
+    if entrada.titulo.as_deref().unwrap_or("").trim().is_empty() {
+        entrada.titulo = Some("Sem Título".to_string());
+    }
+    if entrada.autor.as_deref().unwrap_or("").trim().is_empty() {
+        entrada.autor = Some("Anônimo".to_string());
+    }
+    let tit = entrada.titulo.clone().unwrap_or_default();
+    let aut = entrada.autor.clone().unwrap_or_default();
 
-    let aut = if autor.trim().is_empty() {
-        "Anônimo".to_string()
-    } else {
-        autor.trim().to_string()
-    };
-
-    let entrada = AnaliseInput {
-        texto: sanitizar_texto_escansao(texto),
-        titulo: Some(tit.clone()),
-        autor: Some(aut.clone()),
-        config: AnaliseConfig::default(),
-        overrides: Vec::new(),
-    };
-    let (typst_body, proveniencia) = match analisar_entrada(&entrada) {
-        Ok(analise) => {
-            let cfg = &analise.config;
-            let proveniencia = format!(
-                "// Motor: joaju-lirica {} • schema {} • config: elidir_pontuacao={}, dierese_crescente={}, contagem_castilho={}, analisar_rima={}, metro_alvo={}",
-                analise.engine_version,
-                analise.schema_version,
-                cfg.elidir_pontuacao,
-                cfg.dierese_crescente,
-                cfg.contagem_castilho,
-                cfg.analisar_rima,
-                cfg.metro_alvo.as_deref().unwrap_or("nenhum")
-            );
-            (render_typst_contrato(&analise), proveniencia)
+    let analise = match analisar_entrada(&entrada) {
+        Ok(analise) => analise,
+        Err(_) => {
+            // Erro na voz do contrato, idêntico ao de analisar_contrato.
+            return match serde_json::to_string(&entrada) {
+                Ok(json) => analisar_json(&json),
+                Err(e) => format!(
+                    "{{\"erro\":{{\"codigo\":\"entrada_invalida\",\"mensagem\":\"{}\"}}}}",
+                    e
+                ),
+            };
         }
-        Err(_) => (
-            String::new(),
-            format!(
-                "// Motor: joaju-lirica {} • schema {}",
-                joaju_lirica::VERSION,
-                SCHEMA_VERSION
-            ),
-        ),
     };
+
+    let cfg = &analise.config;
+    let proveniencia = format!(
+        "// Motor: joaju-lirica {} • schema {} • lírica {} • config: elidir_pontuacao={}, dierese_crescente={}, contagem_castilho={}, analisar_rima={}, metro_alvo={}",
+        analise.engine_version,
+        analise.schema_version,
+        versao_lirica(),
+        cfg.elidir_pontuacao,
+        cfg.dierese_crescente,
+        cfg.contagem_castilho,
+        cfg.analisar_rima,
+        cfg.metro_alvo.as_deref().unwrap_or("nenhum")
+    );
+    let typst_body = render_typst_contrato(&analise);
+    let tit = escapar_typst(&tit);
+    let aut = escapar_typst(&aut);
 
     format!(
         r#"// Documento gerado pelo Lírica (https://lirica.2lp.in)
@@ -1150,7 +1260,7 @@ pub fn carregar_exemplos() -> String {
 /// Returns the lirica (interface) version.
 #[wasm_bindgen]
 pub fn versao() -> String {
-    include_str!("../VERSION").trim().to_string()
+    versao_lirica()
 }
 
 /// Returns the joaju-lirica engine version (`engine_version` do

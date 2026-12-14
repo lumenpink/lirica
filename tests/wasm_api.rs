@@ -1842,8 +1842,22 @@ Amor é fogo que arde sem se ver,
         "SVG da estrofe escandida deve conter as sílabas poéticas"
     );
 
-    // 4. Exportação de documento Typst
-    let typst_doc = exportar_documento_typst(poema, "Soneto de Amor", "Luís de Camões");
+    // 4. Exportação de documento Typst (entrada do contrato, #55)
+    let typst_doc = exportar_documento_typst(
+        &serde_json::json!({
+            "texto": poema,
+            "titulo": "Soneto de Amor",
+            "autor": "Luís de Camões",
+            "config": {
+                "elidir_pontuacao": true,
+                "dierese_crescente": false,
+                "contagem_castilho": true,
+                "analisar_rima": true,
+                "metro_alvo": null
+            }
+        })
+        .to_string(),
+    );
     assert!(
         typst_doc.contains("#set page") && typst_doc.contains("#set text"),
         "Documento Typst deve conter preâmbulo editorial válido"
@@ -1918,7 +1932,21 @@ Amor é fogo que arde sem se ver,
         "Tema desconhecido deve adotar fallback seguro para manuscrito"
     );
 
-    let typst_anonimo = exportar_documento_typst(poema, "", "");
+    let typst_anonimo = exportar_documento_typst(
+        &serde_json::json!({
+            "texto": poema,
+            "titulo": "",
+            "autor": "",
+            "config": {
+                "elidir_pontuacao": true,
+                "dierese_crescente": false,
+                "contagem_castilho": true,
+                "analisar_rima": true,
+                "metro_alvo": null
+            }
+        })
+        .to_string(),
+    );
     assert!(
         typst_anonimo.contains("Sem Título") && typst_anonimo.contains("Anônimo"),
         "Typst sem título ou autor deve aplicar fallbacks amigáveis"
@@ -2444,8 +2472,21 @@ fn test_escansao_sinalefa_terciaria_com_clitico_ponte() {
     );
 
     // 3. Mutação e exportação Typst
-    let typst_doc =
-        exportar_documento_typst("O horizonte da serra a alvorecer", "Aurora", "Anônimo");
+    let typst_doc = exportar_documento_typst(
+        &serde_json::json!({
+            "texto": "O horizonte da serra a alvorecer",
+            "titulo": "Aurora",
+            "autor": "Anônimo",
+            "config": {
+                "elidir_pontuacao": true,
+                "dierese_crescente": false,
+                "contagem_castilho": true,
+                "analisar_rima": true,
+                "metro_alvo": null
+            }
+        })
+        .to_string(),
+    );
     assert!(
         typst_doc.contains("Decassílabo"),
         "Documento Typst deve registrar classificação de Decassílabo"
