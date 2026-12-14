@@ -234,6 +234,35 @@ fn test_versao() {
 }
 
 #[test]
+fn test_schema_da_resposta_bruta_no_caminho_real() {
+    // Ticket #65: a interface chama `schema_compativel` (exportada ao
+    // WASM) sobre a string JSON crua de `analisar_contrato` antes de
+    // renderizar. A resposta real passa; a MESMA resposta com o major
+    // adulterado — o cenário do motor empacotado com schema
+    // incompatível — é rejeitada pela função exportada.
+    let saida = analisar_contrato(&entrada_json(
+        "Minha terra tem palmeiras",
+        true,
+        false,
+        true,
+        true,
+    ));
+    let resposta: serde_json::Value =
+        serde_json::from_str(&saida).expect("resposta do contrato deve ser JSON");
+    let schema = resposta["schema_version"]
+        .as_str()
+        .expect("resposta de sucesso carrega schema_version");
+    assert_eq!(schema, versao_schema());
+    assert!(schema_compativel(schema));
+
+    let mut adulterada = resposta;
+    adulterada["schema_version"] = serde_json::json!("2.0");
+    assert!(!schema_compativel(
+        adulterada["schema_version"].as_str().unwrap()
+    ));
+}
+
+#[test]
 fn test_carregar_exemplos() {
     let json_str = carregar_exemplos();
     let exemplos: Vec<ExemploPoema> =

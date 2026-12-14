@@ -5,10 +5,13 @@ import init, {
   carregar_exemplos,
   versao,
   versao_motor,
+  versao_schema,
+  schema_compativel,
   gerar_card_svg_contrato,
   exportar_documento_typst,
 } from './pkg/lirica.js?v=0.1.8';
 import { mapVersesToParsed } from './verse-sync.js?v=0.1.8';
+import { erroDeCompatibilidadeSchema } from './contrato.js?v=0.1.8';
 import { escapeHTML } from './escape.js?v=0.1.8';
 import {
   gerarConteudoAuditoriaRima,
@@ -107,6 +110,17 @@ function registrarProveniencia(webData) {
     };
     versaoMotorAtual = webData.engine_version;
   }
+}
+
+// Verificação de schema de TODA resposta do contrato (ticket #65):
+// a regra mora no Rust (`schema_compativel`, exportada via WASM) e a
+// decisão sobre a resposta mora em contrato.js; aqui só injetamos os
+// exports reais. Devolve null quando a resposta pode ser renderizada
+// (compatível, ou erro do próprio contrato, que tem canal próprio) e o
+// erro estruturado quando o schema é ausente ou incompatível — nesse
+// caso a resposta NÃO é renderizada nem registra proveniência.
+function verificarSchemaResposta(data) {
+  return erroDeCompatibilidadeSchema(data, schema_compativel, versao_schema());
 }
 
 // Erro da análise atual (ticket #55): quando o contrato devolve erro,
@@ -701,7 +715,10 @@ function popularEscoposEstrofes() {
         montarEntradaContrato(poemText, { pontuacao: false, dierese: false, castilho: false, rima: true, metroAlvo: null }),
       );
       const data = JSON.parse(jsonStr);
-      if (data && Array.isArray(data.estrofes)) {
+      // Mesmo portão de schema da análise da tela (ticket #65):
+      // resposta incompatível não alimenta nem a contagem de estrofes
+      // do modal de exportação.
+      if (data && Array.isArray(data.estrofes) && !verificarSchemaResposta(data)) {
         numEstrofes = data.estrofes.length;
       }
     } catch (_) {}
@@ -2083,7 +2100,13 @@ function parseVisualEscansao(poemText, castilho, pontuacao, dierese, rima, metro
         montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo }),
       );
       const data = JSON.parse(jsonStr);
-      if (data && !data.erro && Array.isArray(data.versos)) {
+      // Schema antes de renderizar (ticket #65): major incompatível ou
+      // ausente vira o diagnóstico do canal de erro e a resposta não
+      // vira resultado — webData/parsed ficam vazios, como num erro.
+      const erroSchema = verificarSchemaResposta(data);
+      if (erroSchema) {
+        definirErroAnalise(erroSchema);
+      } else if (data && !data.erro && Array.isArray(data.versos)) {
         webData = data;
         parsed = data.versos;
         registrarProveniencia(data);
@@ -2305,11 +2328,29 @@ function renderWorkspace() {
   } else {
     alignedWorkspace.style.display = 'none';
     codeWorkspace.style.display = 'block';
-    const output = renderizar_saida(
-      montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo }),
-      modo,
-    );
-    codeContent.textContent = output || '// Nenhum texto para analisar.';
+    const entrada = montarEntradaContrato(poemText, { pontuacao, dierese, castilho, rima, metroAlvo });
+    // Os modos textuais também renderizam análise (ticket #65): a
+    // resposta do contrato passa pelo mesmo portão de schema antes de
+    // renderizar_saida. Incompatível → diagnóstico visível no lugar da
+    // saída e erro registrado (exportações bloqueadas); erro do
+    // próprio contrato segue o comportamento de sempre (a saída o
+    // mostra como texto) e não mexe no estado de erro da tela.
+    let erroSchema = null;
+    if (poemText.trim().length > 0) {
+      try {
+        erroSchema = verificarSchemaResposta(JSON.parse(analisar_contrato(entrada)));
+      } catch (_) {
+        erroSchema = null;
+      }
+    }
+    if (erroSchema) {
+      definirErroAnalise(erroSchema);
+      codeContent.textContent =
+        `A análise falhou (${erroSchema.codigo}): ${erroSchema.mensagem}`;
+    } else {
+      const output = renderizar_saida(entrada, modo);
+      codeContent.textContent = output || '// Nenhum texto para analisar.';
+    }
     updateStats(null);
   }
 }
