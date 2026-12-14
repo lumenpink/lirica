@@ -27,6 +27,17 @@
  *   deduplicadas por hash; manuais (e de exemplo/restauração) sem limite
  *   de contagem e nunca podadas em silêncio. Se encher, o autosave de
  *   snapshot para e a UI avisa para exportar backup.
+ * - Corrupção parcial (ticket #64): item malformado dentro de um array
+ *   válido (ou versão malformada dentro de um rascunho válido) nunca é
+ *   descartado em silêncio. O bruto rejeitado vai para a quarentena
+ *   (chave própria, gravada antes do blob principal a cada persistir()),
+ *   a UI avisa com o conteúdo visível e a usuária decide: baixar os
+ *   itens preservados ou descartá-los explicitamente.
+ * - Datas saneadas na leitura e na importação (ticket #64):
+ *   `atualizadoEm`/`criadoEm` inválidos viram a época (1970), que nunca
+ *   vence a ordenação de "mais recente" nem renderiza "Invalid Date";
+ *   datas futuras além da tolerância de relógio são limitadas ao agora
+ *   injetado, para um backup com relógio errado não dominar para sempre.
  */
 
 export const CHAVES = {
