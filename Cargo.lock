@@ -136,9 +136,9 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "joaju-lirica"
-version = "1.0.1-dev.18+20261212.b31f6b9"
+version = "1.0.1-dev.19+20261213.1eaca43"
 source = "sparse+https://gambi.2lp.in/api/packages/lumen/cargo/"
-checksum = "e134e9126dfd8ac95f099841eba21ec9783aa314e0e466d07c471edaa8014406"
+checksum = "46a966a1c5d4557cc2071b8fb35e0ae0cae0a053834916b764045238abaf3f48"
 dependencies = [
  "clap",
  "fst",
