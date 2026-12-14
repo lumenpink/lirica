@@ -223,6 +223,10 @@
     <!-- Avisos do contrato de análise (ex.: numerais ignorados) -->
     <div id="avisos-contrato" class="avisos-contrato" role="status" hidden></div>
 
+    <!-- Erro da análise (ticket #55): diagnóstico visível, nunca
+         disfarçado de resultado; bloqueia as exportações -->
+    <div id="erro-analise" class="erro-analise" role="alert" hidden></div>
+
     <!-- Barra de Ações Rápidas -->
     <div class="actions-bar">
       <div class="actions-left">
@@ -585,6 +589,10 @@
             <!-- SVG injetado via Rust WASM -->
           </div>
         </div>
+
+        <!-- Erro de análise dentro do modal (ticket #55): exportar
+             fica bloqueado com o motivo visível -->
+        <div id="erro-exportacao" class="erro-analise" role="alert" hidden></div>
       </div>
       <div class="modal-footer modal-export-footer">
         <div class="export-actions-group">

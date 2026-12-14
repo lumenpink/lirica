@@ -2265,6 +2265,18 @@ body {
   font-style: italic;
   color: var(--text-muted, #666);
 }
+
+/* Erro de análise visível (ticket #55): na tela e no modal de
+   exportação; falha nunca se apresenta como resultado */
+.erro-analise {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent, #9b2c2c);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent, #9b2c2c);
+}
 .audit-grau-text {
   font-size: 0.85rem;
   margin: 0.25rem 0;
