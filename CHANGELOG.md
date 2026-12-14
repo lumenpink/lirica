@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- XSS em `innerHTML` no laboratório (closes #63): probe com o motor real confirmou que um token terminal com marcação no meio da palavra (`a<svg/onload=alert(1)>b` no fecho de dois versos) atravessava o contrato intacto e era interpolado cru nos painéis de auditoria de rima, materializando elemento executável no navegador. Correção: helper único `escapeHTML` em `site/escape.js`; auditoria de rimas movida para o módulo puro `site/rima-audit.js` com escape de tokens, prosa, detalhe, classes e motivo de clichê; selo do par, títulos dos modais, selos de rima/metro, observações da forma e filtro de exemplos migrados para `textContent`/nós de texto; `site/docs/gabarito.html` com o mesmo escape e sem `onclick` inline com id interpolado. Regressão em `tests/xss_escape.test.mjs`, agora também rodando no CI.
+
 ### Added
 - Consumo do schema 1.2 do joaju-lirica 1.0.1-dev.17 (registro local da Gambi): esquema de rimas por estrofe e assonante quando difere, códigos `identica`/`mesma_raiz`/`toante`/`sem_rima`, marcador expansível de verso ambíguo com alternativas, custos e operações, e campo de metro-alvo que passa `config.metro_alvo` e mostra alvo atingido e avisos — tudo vindo do JSON do contrato, sem domínio recalculado na interface. Fixtures douradas re-sincronizadas (schema 1.2); gabarito conferido idêntico ao corpus da main do joaju (67 poemas, 681 versos, 125 mutações, corpus inalterado no #29/#30).
 

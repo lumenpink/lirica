@@ -1364,10 +1364,18 @@ fn test_prosa_didatica_e_remocao_auditoria_tecnica_box_rimas() {
         "Contrato deve conter 'classes_morfologicas' para ambos os termos"
     );
 
-    // 3. Fortificação anti-mutante: função modular e estilos dedicados
+    // 3. Fortificação anti-mutante: função modular e estilos dedicados.
+    // Desde o #63 o template mora no módulo puro site/rima-audit.js
+    // (com escape dos dados do poema); o app.js importa e chama.
+    let rima_audit =
+        std::fs::read_to_string("site/rima-audit.js").expect("site/rima-audit.js deve existir");
     assert!(
-        js.contains("function gerarConteudoAuditoriaRima"),
-        "app.js deve modularizar o template na função gerarConteudoAuditoriaRima"
+        rima_audit.contains("function gerarConteudoAuditoriaRima"),
+        "rima-audit.js deve modularizar o template na função gerarConteudoAuditoriaRima"
+    );
+    assert!(
+        js.contains("gerarConteudoAuditoriaRima"),
+        "app.js deve importar e usar gerarConteudoAuditoriaRima de rima-audit.js"
     );
     let css = std::fs::read_to_string("site/style.css").expect("site/style.css deve existir");
     assert!(
