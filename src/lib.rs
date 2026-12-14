@@ -137,6 +137,12 @@ pub fn analisar_contrato(entrada_json: &str) -> String {
 /// Compatibilidade real de schema: mesma versão maior do contrato
 /// suportado, menor qualquer (campos/códigos novos são ignorados).
 /// Não é teste de prefixo: "10.0" e "1" são incompatíveis.
+///
+/// Exportada ao WASM (ticket #65): a interface chama esta função sobre
+/// TODA resposta do contrato antes de renderizar — um motor empacotado
+/// com schema de versão maior incompatível vira diagnóstico visível
+/// (canal de erro do #55), nunca resultado fingido.
+#[wasm_bindgen]
 pub fn schema_compativel(schema: &str) -> bool {
     let mut partes = schema.split('.');
     let (Some(maior), Some(menor), None) = (partes.next(), partes.next(), partes.next()) else {
