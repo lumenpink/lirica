@@ -1,7 +1,32 @@
 use lirica::{
-    analisar_contrato, carregar_exemplos, exportar_documento_typst, gerar_card_svg, glifo_metro,
-    renderizar_saida, schema_compativel, versao, versao_motor, versao_schema, ExemploPoema,
+    analisar_contrato, exportar_documento_typst, gerar_card_svg, glifo_metro, renderizar_saida,
+    schema_compativel, versao, versao_motor, versao_schema,
 };
+
+// Fixture de exemplos clássicos (ticket #77): os poemas que os testes
+// deste arquivo analisam moram em tests/fixtures/exemplos_classicos.json,
+// gerada a partir da saída histórica do export `carregar_exemplos`.
+// Desde o ticket #53 a galeria do site lista o corpus canônico de
+// site/gabarito.json e nenhum chamador fora destes testes usava o
+// export; ele foi removido e cada teste lê a fixture por
+// `exemplos_classicos()`, preservando a intenção original: o que cada
+// teste prova sobre a análise via API continua provado, só muda a
+// origem dos textos.
+#[derive(Debug, serde::Deserialize)]
+struct ExemploPoemaFixture {
+    id: String,
+    #[allow(dead_code)]
+    titulo: String,
+    autor: String,
+    descricao: String,
+    texto: String,
+}
+
+fn exemplos_classicos() -> Vec<ExemploPoemaFixture> {
+    let bruto = std::fs::read_to_string("tests/fixtures/exemplos_classicos.json")
+        .expect("fixture de exemplos clássicos deve existir");
+    serde_json::from_str(&bruto).expect("fixture de exemplos clássicos deve ser JSON válido")
+}
 
 // Espelho de teste do contrato JSON do joaju-lirica (schema 1.2): os
 // testes de caracterização leem a resposta do contrato como a
@@ -263,10 +288,11 @@ fn test_schema_da_resposta_bruta_no_caminho_real() {
 }
 
 #[test]
-fn test_carregar_exemplos() {
-    let json_str = carregar_exemplos();
-    let exemplos: Vec<ExemploPoema> =
-        serde_json::from_str(&json_str).expect("Exemplos devem ser JSON válido");
+fn test_fixture_exemplos_classicos() {
+    // Antes testava o JSON do export `carregar_exemplos`; com o export
+    // removido (ticket #77), a integralidade do acervo é conferida sobre
+    // a fixture, que é a fonte dos demais testes deste arquivo.
+    let exemplos = exemplos_classicos();
     assert_eq!(exemplos.len(), 10);
     assert_eq!(exemplos[0].id, "camoes");
     assert_eq!(exemplos[1].id, "florbela");
@@ -434,8 +460,7 @@ fn test_forcar_hiato_na_interface() {
 
 #[test]
 fn test_forma_poetica_e_estrofes_no_wasm() {
-    let exemplos_json = carregar_exemplos();
-    let exemplos: Vec<ExemploPoema> = serde_json::from_str(&exemplos_json).unwrap();
+    let exemplos = exemplos_classicos();
     let camoes = &exemplos[0];
 
     // Com elidir_pontuacao = true (padrão clássico contínuo)
@@ -466,8 +491,7 @@ fn test_forma_poetica_e_estrofes_no_wasm() {
 
 #[test]
 fn test_decima_espinela_no_wasm() {
-    let exemplos_json = carregar_exemplos();
-    let exemplos: Vec<ExemploPoema> = serde_json::from_str(&exemplos_json).unwrap();
+    let exemplos = exemplos_classicos();
     let espinela = exemplos
         .iter()
         .find(|e| e.id == "espinela")
@@ -488,13 +512,12 @@ fn test_escandir_vazio() {
 }
 
 #[test]
-fn test_soneto_da_florbela_nos_exemplos() {
-    let exemplos_json = carregar_exemplos();
-    let exemplos: Vec<ExemploPoema> = serde_json::from_str(&exemplos_json).unwrap();
+fn test_soneto_da_florbela_na_fixture() {
+    let exemplos = exemplos_classicos();
     let florbela = exemplos
         .iter()
         .find(|e| e.id == "florbela")
-        .expect("Deve conter o soneto Eu... nos exemplos");
+        .expect("Deve conter o soneto Eu... na fixture");
 
     assert_eq!(florbela.autor, "Florbela Espanca");
     let web = analisar_texto(&florbela.texto, false, false, true, true);
@@ -1658,16 +1681,14 @@ fn test_deteccao_cesuras_decassilabos_e_alexandrinos_spec() {
 }
 
 #[test]
-fn test_formas_populares_brasileiras_e_catalogo_spec() {
-    // 1. Catálogo deve conter formas populares em domínio público (sextilha e décima de Leandro Gomes de Barros, Galope à Beira-Mar)
-    let json_str = carregar_exemplos();
-    let exemplos: Vec<ExemploPoema> =
-        serde_json::from_str(&json_str).expect("Exemplos devem ser JSON válido");
+fn test_formas_populares_brasileiras_e_fixture_spec() {
+    // 1. A fixture deve conter formas populares em domínio público (sextilha e décima de Leandro Gomes de Barros, Galope à Beira-Mar)
+    let exemplos = exemplos_classicos();
 
     let sextilha = exemplos
         .iter()
         .find(|e| e.id == "leandro_sextilha")
-        .expect("Catálogo deve conter 'leandro_sextilha'");
+        .expect("Fixture deve conter 'leandro_sextilha'");
     assert!(
         sextilha.texto.contains("Macaé"),
         "Sextilha de Leandro Gomes de Barros deve conter a abertura do folheto"
@@ -1676,7 +1697,7 @@ fn test_formas_populares_brasileiras_e_catalogo_spec() {
     let decima = exemplos
         .iter()
         .find(|e| e.id == "leandro_decima")
-        .expect("Catálogo deve conter 'leandro_decima'");
+        .expect("Fixture deve conter 'leandro_decima'");
     assert!(
         decima.descricao.contains("Décima"),
         "Décima de Leandro Gomes de Barros deve conter descrição da forma"
@@ -1685,7 +1706,7 @@ fn test_formas_populares_brasileiras_e_catalogo_spec() {
     let galope = exemplos
         .iter()
         .find(|e| e.id == "galope_beira_mar")
-        .expect("Catálogo deve conter 'galope_beira_mar'");
+        .expect("Fixture deve conter 'galope_beira_mar'");
     assert!(
         galope.texto.to_lowercase().contains("beira do mar")
             || galope.texto.to_lowercase().contains("beira-mar"),
