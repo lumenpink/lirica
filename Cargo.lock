@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "lirica"
-version = "1.1.0-dev.46+20261214.e6e85d2"
+version = "1.1.0-dev.51+20261215.e299919"
 dependencies = [
  "joaju-lirica",
  "serde",
