@@ -1185,6 +1185,12 @@ pub fn exportar_documento_typst(entrada_json: &str) -> String {
 }
 
 /// Returns a JSON list of pre-configured classical poetic examples without `%%` directives.
+///
+/// Since ticket #53, the examples gallery in the site no longer reads
+/// this list: it lists the whole canonical corpus from
+/// `site/gabarito.json` (single source, synced with joaju-lirica).
+/// This export remains as a small stable fixture for the WASM API
+/// test suite; do not treat it as the gallery's catalogue.
 #[wasm_bindgen]
 pub fn carregar_exemplos() -> String {
     let exemplos = vec![
