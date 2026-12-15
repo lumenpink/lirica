@@ -27,6 +27,17 @@
  *   deduplicadas por hash; manuais (e de exemplo/restauração) sem limite
  *   de contagem e nunca podadas em silêncio. Se encher, o autosave de
  *   snapshot para e a UI avisa para exportar backup.
+ * - Corrupção parcial (ticket #64): item malformado dentro de um array
+ *   válido (ou versão malformada dentro de um rascunho válido) nunca é
+ *   descartado em silêncio. O bruto rejeitado vai para a quarentena
+ *   (chave própria, gravada antes do blob principal a cada persistir()),
+ *   a UI avisa com o conteúdo visível e a usuária decide: baixar os
+ *   itens preservados ou descartá-los explicitamente.
+ * - Datas saneadas na leitura e na importação (ticket #64):
+ *   `atualizadoEm`/`criadoEm` inválidos viram a época (1970), que nunca
+ *   vence a ordenação de "mais recente" nem renderiza "Invalid Date";
+ *   datas futuras são limitadas ao agora injetado, para um backup com
+ *   relógio errado não dominar a ordenação para sempre.
  */
 
 export const CHAVES = {
@@ -34,7 +45,29 @@ export const CHAVES = {
   ativoId: 'lirica_active_draft_id',
   legado: 'lirica_draft_poem',
   jaEsteveAqui: 'lirica_ja_esteve_aqui_v1',
+  quarentena: 'lirica_drafts_quarentena_v1',
 };
+
+/** Instante de recurso para datas inválidas: nunca vence ordenação. */
+export const EPOCA_ISO = new Date(0).toISOString();
+
+/**
+ * Saneia uma data vinda de armazenamento ou backup (ticket #64):
+ * - não-string ou ilegível → época (nunca "Invalid Date", nunca vence
+ *   a ordenação de mais recente);
+ * - futura → limitada ao agora de referência (data no futuro é, por
+ *   definição, relógio errado; tratá-la como "agora" é a normalização
+ *   honesta e impede que ela domine a ordenação para sempre);
+ * - válida → forma canônica ISO.
+ */
+export function sanearData(valor, agoraRef) {
+  if (typeof valor !== 'string') return EPOCA_ISO;
+  const instante = Date.parse(valor);
+  if (Number.isNaN(instante)) return EPOCA_ISO;
+  const referencia = typeof agoraRef === 'string' ? Date.parse(agoraRef) : NaN;
+  const teto = Number.isNaN(referencia) ? Date.now() : referencia;
+  return new Date(Math.min(instante, teto)).toISOString();
+}
 
 export const LIMITE_VERSOES_AUTOMATICAS = 50;
 export const SCHEMA_BACKUP = 'lirica-drafts-v1';
@@ -179,11 +212,11 @@ function gerarIdPadrao(prefixo) {
   return `${prefixo}_${Date.now()}_${contadorId}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function normalizarVersao(v) {
+function normalizarVersao(v, agoraRef) {
   if (!v || typeof v !== 'object' || typeof v.texto !== 'string') return null;
   return {
     id: typeof v.id === 'string' && v.id ? v.id : gerarIdPadrao('versao'),
-    criadoEm: typeof v.criadoEm === 'string' ? v.criadoEm : new Date(0).toISOString(),
+    criadoEm: sanearData(v.criadoEm, agoraRef),
     origem: ['autosave', 'manual', 'exemplo', 'restauracao'].includes(v.origem)
       ? v.origem
       : 'autosave',
@@ -206,11 +239,23 @@ function normalizarVersao(v) {
   };
 }
 
-function normalizarRascunho(r) {
+/**
+ * Normaliza um rascunho bruto. Devolve null se o item é malformado;
+ * quem chama decide o destino do bruto (quarentena, ticket #64).
+ * Versões malformadas dentro de um rascunho válido são coletadas em
+ * `rejeitados` (quando passado) em vez de sumirem em silêncio.
+ */
+function normalizarRascunho(r, { agoraRef, rejeitados } = {}) {
   if (!r || typeof r !== 'object' || typeof r.texto !== 'string') return null;
-  const versoes = Array.isArray(r.versoes)
-    ? r.versoes.map(normalizarVersao).filter(Boolean)
-    : [];
+  const versoes = [];
+  if (Array.isArray(r.versoes)) {
+    for (const v of r.versoes) {
+      const normalizada = normalizarVersao(v, agoraRef);
+      if (normalizada) versoes.push(normalizada);
+      else if (rejeitados) rejeitados.push({ origem: 'versao', bruto: v });
+    }
+  }
+  const atualizadoEm = sanearData(r.atualizadoEm, agoraRef);
   return {
     id: typeof r.id === 'string' && r.id ? r.id : gerarIdPadrao('draft'),
     titulo: typeof r.titulo === 'string' ? r.titulo : 'Rascunho sem título',
@@ -220,8 +265,11 @@ function normalizarRascunho(r) {
     configuracao:
       r.configuracao && typeof r.configuracao === 'object' ? { ...r.configuracao } : null,
     proveniencia: normalizarProveniencia(r.proveniencia),
-    criadoEm: typeof r.criadoEm === 'string' ? r.criadoEm : r.atualizadoEm || new Date(0).toISOString(),
-    atualizadoEm: typeof r.atualizadoEm === 'string' ? r.atualizadoEm : new Date(0).toISOString(),
+    criadoEm:
+      typeof r.criadoEm === 'string' && !Number.isNaN(Date.parse(r.criadoEm))
+        ? sanearData(r.criadoEm, agoraRef)
+        : atualizadoEm,
+    atualizadoEm,
     versoes,
   };
 }
@@ -232,6 +280,9 @@ export class LojaRascunhos {
     this.agora = opcoes.agora || (() => new Date().toISOString());
     this.gerarId = opcoes.gerarId || gerarIdPadrao;
     this.rascunhos = [];
+    // Brutos rejeitados na normalização (ticket #64): preservados até
+    // descarte explícito, nunca apagados por uma gravação comum.
+    this.quarentena = [];
     this.ativoId = null;
     this.jaEsteveAqui = false;
     // null | 'corrompido' | 'quota' | 'leitura'
@@ -251,9 +302,44 @@ export class LojaRascunhos {
 
   maisRecente() {
     if (this.rascunhos.length === 0) return null;
-    return [...this.rascunhos].sort((a, b) =>
-      String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)),
+    return [...this.rascunhos].sort(
+      (a, b) => Date.parse(b.atualizadoEm) - Date.parse(a.atualizadoEm),
     )[0];
+  }
+
+  /** Carrega a quarentena já gravada; conteúdo ilegível é ignorado. */
+  _carregarQuarentena() {
+    try {
+      const bruto = this.storage.getItem(CHAVES.quarentena);
+      if (bruto === null || bruto === undefined) return;
+      const parsed = JSON.parse(bruto);
+      if (Array.isArray(parsed)) {
+        this.quarentena = parsed.filter(
+          (item) => item && typeof item === 'object' && 'bruto' in item,
+        );
+      }
+    } catch {
+      // Quarentena ilegível não pode travar o bootstrap; o blob
+      // principal continua sendo a fonte da verdade dos rascunhos.
+    }
+  }
+
+  /** Registra brutos rejeitados na quarentena, sem duplicar a entrada. */
+  _registrarRejeitados(rejeitados) {
+    for (const item of rejeitados || []) {
+      if (!this.quarentena.includes(item)) this.quarentena.push(item);
+    }
+  }
+
+  /** Descarta explicitamente os itens preservados na quarentena. */
+  descartarQuarentena() {
+    this.quarentena = [];
+    try {
+      this.storage.removeItem(CHAVES.quarentena);
+    } catch {
+      // Se nem remover dá, a próxima persistir() limpa a chave.
+    }
+    return this.persistir();
   }
 
   /**
@@ -280,6 +366,7 @@ export class LojaRascunhos {
     }
 
     this.jaEsteveAqui = marcador !== null && marcador !== undefined;
+    this._carregarQuarentena();
 
     if (brutoRascunhos !== null && brutoRascunhos !== undefined) {
       let parsed = null;
@@ -297,7 +384,16 @@ export class LojaRascunhos {
       // Coleção presente, mesmo vazia, é o marcador de "já esteve aqui":
       // apagar todos os rascunhos não ressuscita o exemplo.
       this.jaEsteveAqui = true;
-      this.rascunhos = parsed.map(normalizarRascunho).filter(Boolean);
+      const agoraRef = this.agora();
+      const rejeitados = [];
+      this.rascunhos = [];
+      for (const bruto of parsed) {
+        const normalizado = normalizarRascunho(bruto, { agoraRef, rejeitados });
+        if (normalizado) this.rascunhos.push(normalizado);
+        else rejeitados.push({ origem: 'rascunho', bruto });
+      }
+      // Item malformado não some: vai para a quarentena visível (#64).
+      this._registrarRejeitados(rejeitados);
       this._garantirVersaoInicial();
       const recente = this.maisRecente();
       this.ativoId =
@@ -313,16 +409,19 @@ export class LojaRascunhos {
     if (typeof brutoLegado === 'string' && !textoVazio(brutoLegado)) {
       // Migração do rascunho legado de chave única (tickets #20/#34).
       const agora = this.agora();
-      const migrado = normalizarRascunho({
-        id: this.gerarId('draft_legado'),
-        titulo: 'Rascunho Inicial',
-        autor: '',
-        texto: brutoLegado,
-        origem: 'legado',
-        criadoEm: agora,
-        atualizadoEm: agora,
-        versoes: [],
-      });
+      const migrado = normalizarRascunho(
+        {
+          id: this.gerarId('draft_legado'),
+          titulo: 'Rascunho Inicial',
+          autor: '',
+          texto: brutoLegado,
+          origem: 'legado',
+          criadoEm: agora,
+          atualizadoEm: agora,
+          versoes: [],
+        },
+        { agoraRef: agora },
+      );
       this.rascunhos = [migrado];
       this.ativoId = migrado.id;
       this.jaEsteveAqui = true;
@@ -365,6 +464,14 @@ export class LojaRascunhos {
   persistir() {
     if (this.protegido) return false;
     try {
+      // Quarentena primeiro (ticket #64): se a gravação do blob
+      // principal falhar no meio, os itens preservados já estão salvos
+      // e o blob antigo ainda contém os brutos rejeitados.
+      if (this.quarentena.length > 0) {
+        this.storage.setItem(CHAVES.quarentena, JSON.stringify(this.quarentena));
+      } else {
+        this.storage.removeItem(CHAVES.quarentena);
+      }
       this.storage.setItem(CHAVES.rascunhos, JSON.stringify(this.rascunhos));
       if (this.ativoId) {
         this.storage.setItem(CHAVES.ativoId, this.ativoId);
@@ -406,18 +513,21 @@ export class LojaRascunhos {
 
   _novoRascunho({ titulo, autor, texto, origem, configuracao, proveniencia = null }) {
     const agora = this.agora();
-    return normalizarRascunho({
-      id: this.gerarId('draft'),
-      titulo: titulo || 'Rascunho sem título',
-      autor: autor || '',
-      texto: texto || '',
-      origem: origem || 'usuario',
-      configuracao: configuracao || null,
-      proveniencia: normalizarProveniencia(proveniencia),
-      criadoEm: agora,
-      atualizadoEm: agora,
-      versoes: [],
-    });
+    return normalizarRascunho(
+      {
+        id: this.gerarId('draft'),
+        titulo: titulo || 'Rascunho sem título',
+        autor: autor || '',
+        texto: texto || '',
+        origem: origem || 'usuario',
+        configuracao: configuracao || null,
+        proveniencia: normalizarProveniencia(proveniencia),
+        criadoEm: agora,
+        atualizadoEm: agora,
+        versoes: [],
+      },
+      { agoraRef: agora },
+    );
   }
 
   /**
@@ -612,14 +722,17 @@ export class LojaRascunhos {
     const original = this.rascunhos.find((r) => r.id === id);
     if (!original) return null;
     const agora = this.agora();
-    const copia = normalizarRascunho({
-      ...JSON.parse(JSON.stringify(original)),
-      id: this.gerarId('draft'),
-      titulo: `${original.titulo || 'Poema'} (Cópia)`,
-      origem: 'usuario',
-      criadoEm: agora,
-      atualizadoEm: agora,
-    });
+    const copia = normalizarRascunho(
+      {
+        ...JSON.parse(JSON.stringify(original)),
+        id: this.gerarId('draft'),
+        titulo: `${original.titulo || 'Poema'} (Cópia)`,
+        origem: 'usuario',
+        criadoEm: agora,
+        atualizadoEm: agora,
+      },
+      { agoraRef: agora },
+    );
     this.rascunhos.unshift(copia);
     this.persistir();
     return copia;
@@ -718,12 +831,18 @@ export class LojaRascunhos {
    */
   importarBackup(dados) {
     if (!dados || dados.schema !== SCHEMA_BACKUP || !Array.isArray(dados.rascunhos)) {
-      return { adicionados: 0, persistido: false, motivo: 'schema-invalido' };
+      return { adicionados: 0, rejeitados: 0, persistido: false, motivo: 'schema-invalido' };
     }
+    const agoraRef = this.agora();
+    const rejeitados = [];
     let adicionados = 0;
     for (const bruto of dados.rascunhos) {
-      const rascunho = normalizarRascunho(bruto);
-      if (!rascunho) continue;
+      const rascunho = normalizarRascunho(bruto, { agoraRef, rejeitados });
+      if (!rascunho) {
+        // Item malformado de backup não some em silêncio (#64).
+        rejeitados.push({ origem: 'rascunho', bruto });
+        continue;
+      }
       if (this.rascunhos.some((r) => r.id === rascunho.id)) {
         rascunho.id = this.gerarId('draft_imp');
       }
@@ -731,8 +850,9 @@ export class LojaRascunhos {
       this.rascunhos.unshift(rascunho);
       adicionados++;
     }
+    this._registrarRejeitados(rejeitados);
     this._garantirVersaoInicial('Versão inicial (importação)');
     const persistido = this.persistir();
-    return { adicionados, persistido };
+    return { adicionados, rejeitados: rejeitados.length, persistido };
   }
 }

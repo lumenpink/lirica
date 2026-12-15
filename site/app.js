@@ -177,11 +177,14 @@ function mostrarAvisoArmazenamento() {
   const btnBruto = document.getElementById('btn-aviso-baixar-bruto');
   const btnDescartar = document.getElementById('btn-aviso-descartar');
   const btnBackup = document.getElementById('btn-aviso-exportar-backup');
-  if (!loja.erro) {
+  const emQuarentena = !loja.erro && loja.quarentena.length > 0;
+  if (!loja.erro && !emQuarentena) {
     aviso.hidden = true;
     return;
   }
   aviso.hidden = false;
+  btnBruto.textContent = 'Baixar dados brutos';
+  btnDescartar.textContent = 'Descartar e recomeçar';
   if (loja.erro === 'quota') {
     texto.textContent =
       'O armazenamento local encheu e o salvamento automático de versões parou. ' +
@@ -189,6 +192,19 @@ function mostrarAvisoArmazenamento() {
     btnBruto.hidden = true;
     btnDescartar.hidden = true;
     btnBackup.hidden = false;
+  } else if (emQuarentena) {
+    // Corrupção parcial (ticket #64): os rascunhos legíveis seguem
+    // funcionando; os itens ilegíveis estão preservados na quarentena.
+    const n = loja.quarentena.length;
+    texto.textContent =
+      `${n} ${n === 1 ? 'item salvo' : 'itens salvos'} ${n === 1 ? 'estava ilegível' : 'estavam ilegíveis'} ` +
+      'e foi preservado em quarentena, sem apagar nada: baixe os itens para tentar recuperar, ' +
+      'ou descarte-os se não forem importantes. Os demais rascunhos seguem normais.';
+    btnBruto.textContent = 'Baixar itens preservados';
+    btnDescartar.textContent = 'Descartar itens preservados';
+    btnBruto.hidden = false;
+    btnDescartar.hidden = false;
+    btnBackup.hidden = true;
   } else {
     texto.textContent =
       'Os rascunhos salvos neste navegador estão corrompidos ou ilegíveis. ' +
@@ -399,12 +415,17 @@ function importarRascunhosJSON(arquivoOuTexto) {
     renderizarListaRascunhos();
     atualizarBadgeContadorRascunhos();
     mostrarAvisoArmazenamento();
+    const avisoRejeitados =
+      resultado.rejeitados > 0
+        ? ` ${resultado.rejeitados} item(ns) ilegível(is) não entrou(aram) como rascunho, ` +
+          'mas foi(ram) preservado(s) em quarentena: veja o aviso no topo da página.'
+        : '';
     if (resultado.persistido) {
-      alert(`Importação concluída com sucesso! ${resultado.adicionados} rascunho(s) adicionado(s), com histórico.`);
+      alert(`Importação concluída com sucesso! ${resultado.adicionados} rascunho(s) adicionado(s), com histórico.${avisoRejeitados}`);
     } else {
       alert(
         `${resultado.adicionados} rascunho(s) lido(s), mas o armazenamento local não conseguiu gravar ` +
-          '(cheio ou corrompido). Nada foi anunciado como salvo: exporte um backup e libere espaço.',
+          `(cheio ou corrompido). Nada foi anunciado como salvo: exporte um backup e libere espaço.${avisoRejeitados}`,
       );
     }
   };
@@ -1342,11 +1363,17 @@ function configurarEventosModais() {
   const btnAvisoBruto = document.getElementById('btn-aviso-baixar-bruto');
   if (btnAvisoBruto) {
     btnAvisoBruto.addEventListener('click', () => {
-      const blob = new Blob([loja.blobCorrompido || ''], { type: 'text/plain;charset=utf-8' });
+      // Quarentena (ticket #64): baixa os itens preservados em JSON.
+      // Modo protegido: baixa o blob corrompido bruto, como antes.
+      const emQuarentena = !loja.protegido && loja.quarentena.length > 0;
+      const conteudo = emQuarentena
+        ? JSON.stringify(loja.quarentena, null, 2)
+        : loja.blobCorrompido || '';
+      const blob = new Blob([conteudo], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'lirica-dados-corrompidos-brutos.txt';
+      a.download = emQuarentena ? 'lirica-itens-quarentena.json' : 'lirica-dados-corrompidos-brutos.txt';
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -1354,6 +1381,13 @@ function configurarEventosModais() {
   const btnAvisoDescartar = document.getElementById('btn-aviso-descartar');
   if (btnAvisoDescartar) {
     btnAvisoDescartar.addEventListener('click', () => {
+      if (!loja.protegido && loja.quarentena.length > 0) {
+        // Descarte só da quarentena (ticket #64): os rascunhos bons ficam.
+        if (!confirm('Descartar os itens preservados em quarentena? Eles não poderão ser recuperados. Baixe-os antes se quiser guardar.')) return;
+        loja.descartarQuarentena();
+        mostrarAvisoArmazenamento();
+        return;
+      }
       if (!confirm('Descartar os dados corrompidos e recomeçar? Baixe os dados brutos antes se quiser tentar recuperar.')) return;
       const estadoTela = estadoAtualDaTela();
       const textoExemploTela = `# ${EXEMPLO_PADRAO.titulo}\n## ${EXEMPLO_PADRAO.autor}\n\n${EXEMPLO_PADRAO.texto}`;
