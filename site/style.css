@@ -1555,6 +1555,7 @@ body {
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.3;
+  min-width: 0;
 }
 
 .exemplo-card-badge {
@@ -1565,7 +1566,11 @@ body {
   background-color: var(--accent-gold-soft);
   color: var(--accent-gold);
   border: 1px solid rgba(229, 192, 123, 0.3);
-  white-space: nowrap;
+  /* Ticket #79: sem nowrap — o selo encolhe e quebra em duas linhas
+     dentro do cartão em vez de transbordar a borda direita. */
+  white-space: normal;
+  text-align: center;
+  min-width: 0;
 }
 
 .exemplo-card-autor {
