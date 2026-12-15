@@ -2703,14 +2703,16 @@ fn test_interface_sem_motor_local_spec() {
 
 #[test]
 fn test_consumo_schema_1_2_esquema_alternativas_e_metro_alvo() {
-    // Bump para joaju-lirica 1.0.1-dev.21 (schema 1.2, joaju #46 endurecimento de CLI e entrada):
+    // Bump para joaju-lirica 1.0.1-dev.22 (schema 1.2; joaju #47 higiene:
+    // mutações métricas do corpus agora conferem a contagem do verso
+    // mutado, sem mudança de código do motor):
     // schema_compativel aceita 1.2 mantendo a compatibilidade
     // declarada (mesma maior, menor qualquer).
     assert_eq!(versao_schema(), "1.2");
     assert!(schema_compativel("1.2"));
     assert!(
-        versao_motor().starts_with("1.0.1-dev.21"),
-        "motor esperado dev.21, veio {}",
+        versao_motor().starts_with("1.0.1-dev.22"),
+        "motor esperado dev.22, veio {}",
         versao_motor()
     );
 

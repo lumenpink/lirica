@@ -126,7 +126,7 @@
       {
         "id": "camoes_amor_e_fogo_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -140,7 +140,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -225,7 +227,7 @@
       {
         "id": "camoes_jacob_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -239,7 +241,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -324,7 +328,7 @@
       {
         "id": "camoes_alma_minha_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -338,7 +342,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -417,7 +423,7 @@
       {
         "id": "oitava_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 com 11 sílabas métricas",
+        "descricao": "Verso 1 com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -431,7 +437,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -515,7 +523,7 @@
       {
         "id": "camoes_transformase_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -529,7 +537,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -614,7 +624,7 @@
       {
         "id": "gregorio_matos_instabilidade_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -628,7 +638,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -713,7 +725,7 @@
       {
         "id": "gregorio_matos_maria_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -727,7 +739,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -812,7 +826,7 @@
       {
         "id": "gregorio_matos_cristo_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -826,7 +840,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -987,7 +1003,7 @@
       {
         "id": "claudio_manuel_soneto7_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1001,7 +1017,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1086,7 +1104,7 @@
       {
         "id": "bocage_olha_marilia_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1100,7 +1118,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1185,7 +1205,7 @@
       {
         "id": "bocage_inverno_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1199,7 +1219,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1506,7 +1528,7 @@
       {
         "id": "olavo_bilac_ouvir_estrelas_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1520,7 +1542,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1605,7 +1629,7 @@
       {
         "id": "olavo_bilac_a_um_poeta_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1619,7 +1643,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1704,7 +1730,7 @@
       {
         "id": "bilac_musica_brasileira_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1718,7 +1744,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1803,7 +1831,7 @@
       {
         "id": "raimundo_correia_as_pombas_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1817,7 +1845,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -1902,7 +1932,7 @@
       {
         "id": "raimundo_correia_mal_secreto_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -1916,7 +1946,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2001,7 +2033,7 @@
       {
         "id": "alberto_oliveira_vaso_chines_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2015,7 +2047,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2100,7 +2134,7 @@
       {
         "id": "alberto_oliveira_vaso_grego_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2114,7 +2148,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2199,7 +2235,7 @@
       {
         "id": "cruz_sousa_sinfonias_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2213,7 +2249,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2298,7 +2336,7 @@
       {
         "id": "cruz_sousa_bracos_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2312,7 +2350,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2418,7 +2458,7 @@
       {
         "id": "camilo_pessanha_caminho_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2432,7 +2472,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2579,7 +2621,7 @@
       {
         "id": "camoes_eu_cantarei_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2593,7 +2635,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2678,7 +2722,7 @@
       {
         "id": "bocage_ja_bocage_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -2692,7 +2736,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -2829,7 +2875,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 5
         }
       },
       {
@@ -2890,7 +2938,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 10
         }
       },
       {
@@ -3014,7 +3064,7 @@
       {
         "id": "septilha_verso_oito_silabas",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico (8 sílabas)",
+        "descricao": "Verso 1 hipermetrico (10 sílabas)",
         "operacoes": [
           {
             "op": "substituir",
@@ -3028,7 +3078,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 10
         }
       },
       {
@@ -3138,7 +3190,7 @@
       {
         "id": "augusto_anjos_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 com 12 sílabas métricas",
+        "descricao": "Verso 1 com 13 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -3152,7 +3204,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 13
         }
       }
     ]
@@ -3206,7 +3260,7 @@
       {
         "id": "cruz_sousa_sideracoes_verso_hipermetrico",
         "tipo": "metrica",
-        "descricao": "Verso 1 hipermetrico com 11 sílabas métricas",
+        "descricao": "Verso 1 hipermetrico com 14 sílabas métricas",
         "operacoes": [
           {
             "op": "substituir",
@@ -3220,7 +3274,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 14
         }
       },
       {
@@ -3311,7 +3367,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 10
         }
       }
     ]
@@ -3375,7 +3433,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 5
         }
       }
     ]
@@ -3439,7 +3499,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 12
         }
       }
     ]
@@ -3532,7 +3594,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 1,
+          "contagem_verso_mutado": 11
         }
       },
       {
@@ -3631,7 +3695,9 @@
           "nota_max": 98,
           "observacoes_obrigatorias": [
             "métrica"
-          ]
+          ],
+          "linha_verso_mutado": 2,
+          "contagem_verso_mutado": 13
         }
       },
       {
