@@ -1670,6 +1670,16 @@ async function main() {
 
   // Biblioteca de exemplos do modal (o exemplo padrão do bootstrap é
   // EXEMPLO_PADRAO, isolado em exemplo-padrao.js).
+  //
+  // Restante do ticket #53: a galeria lista o corpus canônico inteiro
+  // (67 poemas) a partir de gabarito.json — o mesmo arquivo que a
+  // página do gabarito consome e que o teste de sincronização confere
+  // byte a byte contra o corpus do joaju-lirica. Fonte única: nada de
+  // lista hardcoded paralela no modal. O mapeamento gabarito ->
+  // exemplo mora no módulo puro exemplos-corpus.js (testável); a
+  // época do corpus vira o selo "gênero" do cartão. Licenciamento: o
+  // corpus do gabarito já é o conjunto auditado para vitrine pública
+  // (autores com direito vigente ficaram fora dele no joaju-lirica).
   try {
     exemplos = JSON.parse(carregar_exemplos());
     renderExemplosGrid('');
