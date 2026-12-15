@@ -347,6 +347,113 @@ test('proveniência do contrato acompanha rascunho, versão e backup (#54)', () 
   assert.deepEqual(backup.rascunhos[0].versoes[0].proveniencia, proveniencia);
 });
 
+test('item malformado em array válido vai para a quarentena e nunca some (#64)', () => {
+  const blob = JSON.stringify([
+    { id: 'bom', titulo: 'Bom', autor: '', texto: 'verso bom', atualizadoEm: '2026-01-01T00:00:00.000Z' },
+    { id: 'quebrado', titulo: 'Quebrado', autor: '', texto: 42, atualizadoEm: '2026-02-01T00:00:00.000Z' },
+  ]);
+  const storage = storageFalso({ [CHAVES.rascunhos]: blob });
+  const loja = lojaNova(storage);
+  const boot = loja.carregar();
+  assert.equal(boot.acao, 'rascunho');
+  assert.deepEqual(loja.rascunhos.map((r) => r.id), ['bom']);
+  assert.equal(loja.erro, null);
+  assert.equal(loja.quarentena.length, 1);
+  assert.equal(loja.quarentena[0].bruto.id, 'quebrado');
+
+  // A próxima gravação preserva o item na quarentena em vez de apagá-lo.
+  loja.salvarAtual({ titulo: 'Bom', autor: '', texto: 'verso bom editado', configuracao: CONFIG });
+  const quarentenaGravada = JSON.parse(storage.mapa.get(CHAVES.quarentena));
+  assert.equal(quarentenaGravada.length, 1);
+  assert.equal(quarentenaGravada[0].bruto.id, 'quebrado');
+  assert.equal(quarentenaGravada[0].bruto.texto, 42);
+
+  // A quarentena sobrevive ao recarregar a página.
+  const loja2 = lojaNova(storage);
+  loja2.carregar();
+  assert.equal(loja2.quarentena.length, 1);
+
+  // Só sai por descarte explícito.
+  loja2.descartarQuarentena();
+  assert.equal(loja2.quarentena.length, 0);
+  assert.equal(storage.mapa.has(CHAVES.quarentena), false);
+});
+
+test('versão malformada dentro de rascunho válido também vai para a quarentena (#64)', () => {
+  const blob = JSON.stringify([
+    {
+      id: 'com-versoes',
+      titulo: 'Com versões',
+      autor: '',
+      texto: 'verso atual',
+      atualizadoEm: '2026-01-01T00:00:00.000Z',
+      versoes: [
+        { id: 'v-ok', criadoEm: '2026-01-01T00:00:00.000Z', origem: 'manual', titulo: 'Com versões', autor: '', texto: 'verso guardado', versaoMotor: 'x' },
+        { id: 'v-quebrada', criadoEm: '2026-01-02T00:00:00.000Z', origem: 'manual', titulo: 'Com versões', autor: '', texto: null, versaoMotor: 'x' },
+      ],
+    },
+  ]);
+  const loja = lojaNova(storageFalso({ [CHAVES.rascunhos]: blob }));
+  loja.carregar();
+  assert.equal(loja.rascunhos[0].versoes.map((v) => v.id).join(','), 'v-ok');
+  assert.equal(loja.quarentena.length, 1);
+  assert.equal(loja.quarentena[0].origem, 'versao');
+  assert.equal(loja.quarentena[0].bruto.id, 'v-quebrada');
+});
+
+test('data futura de backup não domina o mais recente para sempre (#64)', () => {
+  const blob = JSON.stringify([
+    { id: 'atual', titulo: 'Atual', autor: '', texto: 'verso atual', atualizadoEm: '2026-12-12T12:00:00.000Z' },
+    { id: 'futuro', titulo: 'Futuro', autor: '', texto: 'verso futuro', atualizadoEm: '2999-01-01T00:00:00.000Z' },
+  ]);
+  const loja = lojaNova(storageFalso({ [CHAVES.rascunhos]: blob }));
+  loja.carregar();
+  const futuro = loja.rascunhos.find((r) => r.id === 'futuro');
+  // Limitada ao relógio injetado dos testes (2026-12-12), não a 2999.
+  assert.ok(Date.parse(futuro.atualizadoEm) <= Date.parse('2026-12-12T12:01:00.000Z'));
+  // Empate no teto não basta: o editado de verdade continua vencendo
+  // depois de qualquer edição nova.
+  loja.abrir('atual', null);
+  loja.salvarAtual({ titulo: 'Atual', autor: '', texto: 'verso atual editado', configuracao: CONFIG });
+  assert.equal(loja.maisRecente().id, 'atual');
+});
+
+test('data inválida vira época: não vence ordenação nem vira Invalid Date (#64)', () => {
+  const blob = JSON.stringify([
+    { id: 'ok', titulo: 'Ok', autor: '', texto: 'verso ok', atualizadoEm: '2026-01-01T00:00:00.000Z' },
+    { id: 'banana', titulo: 'Banana', autor: '', texto: 'verso banana', atualizadoEm: 'banana', criadoEm: 'banana' },
+  ]);
+  const loja = lojaNova(storageFalso({ [CHAVES.rascunhos]: blob }));
+  loja.carregar();
+  const banana = loja.rascunhos.find((r) => r.id === 'banana');
+  assert.equal(banana.atualizadoEm, '1970-01-01T00:00:00.000Z');
+  assert.equal(banana.criadoEm, '1970-01-01T00:00:00.000Z');
+  assert.notEqual(new Date(banana.atualizadoEm).toString(), 'Invalid Date');
+  assert.equal(loja.maisRecente().id, 'ok');
+});
+
+test('importação com item malformado e data futura: quarentena e saneamento (#64)', () => {
+  const loja = lojaNova();
+  loja.carregar();
+  const backup = {
+    schema: 'lirica-drafts-v1',
+    versao: '0.2.0',
+    rascunhos: [
+      { id: 'imp-ok', titulo: 'Importado', autor: '', texto: 'verso importado', atualizadoEm: '2026-03-01T00:00:00.000Z' },
+      { id: 'imp-quebrado', titulo: 'Quebrado', autor: '', texto: { nao: 'string' }, atualizadoEm: '2026-03-01T00:00:00.000Z' },
+      { id: 'imp-futuro', titulo: 'Futuro', autor: '', texto: 'verso do futuro', atualizadoEm: '2999-01-01T00:00:00.000Z' },
+    ],
+  };
+  const resultado = loja.importarBackup(backup);
+  assert.equal(resultado.adicionados, 2);
+  assert.equal(resultado.rejeitados, 1);
+  assert.equal(resultado.persistido, true);
+  assert.equal(loja.quarentena.length, 1);
+  assert.equal(loja.quarentena[0].bruto.id, 'imp-quebrado');
+  const futuro = loja.rascunhos.find((r) => r.id === 'imp-futuro');
+  assert.ok(Date.parse(futuro.atualizadoEm) < Date.parse('2999-01-01T00:00:00.000Z'));
+});
+
 test('rascunho antigo sem proveniência migra com null, sem quebrar (#54)', () => {
   const antigo = JSON.stringify([
     {
