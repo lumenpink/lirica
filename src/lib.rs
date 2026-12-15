@@ -16,23 +16,7 @@ use joaju_lirica::contract::Analise;
 use joaju_lirica::{
     analisar_entrada, analisar_json, escapar_typst, AnaliseConfig, AnaliseInput, SCHEMA_VERSION,
 };
-use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
-
-/// Pre-loaded classical poem example.
-#[derive(Serialize, Deserialize)]
-pub struct ExemploPoema {
-    /// Identifier slug.
-    pub id: String,
-    /// Human readable title.
-    pub titulo: String,
-    /// Poet / Author.
-    pub autor: String,
-    /// Poetic form / expected meter description.
-    pub descricao: String,
-    /// Raw text.
-    pub texto: String,
-}
 
 /// Sanitiza o texto de entrada para escansão, expurgando cabeçalhos
 /// Markdown (# Título e ## Autor) para que não sejam computados como
@@ -1182,91 +1166,6 @@ pub fn exportar_documento_typst(entrada_json: &str) -> String {
 ]
 "#
     )
-}
-
-/// Returns a JSON list of pre-configured classical poetic examples without `%%` directives.
-///
-/// Since ticket #53, the examples gallery in the site no longer reads
-/// this list: it lists the whole canonical corpus from
-/// `site/gabarito.json` (single source, synced with joaju-lirica).
-/// This export remains as a small stable fixture for the WASM API
-/// test suite; do not treat it as the gallery's catalogue.
-#[wasm_bindgen]
-pub fn carregar_exemplos() -> String {
-    let exemplos = vec![
-        ExemploPoema {
-            id: "camoes".to_string(),
-            titulo: "Amor é fogo que arde sem se ver (Soneto Italiano)".to_string(),
-            autor: "Luís de Camões".to_string(),
-            descricao: "Soneto Petrarquiano (14 versos decassílabos em 4+4+3+3, rimas ABBA ABBA CDC DCD)".to_string(),
-            texto: "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.\n\nÉ um não querer mais que bem querer;\nÉ um andar solitário entre a gente;\nÉ nunca contentar-se de contente;\nÉ um cuidar que ganha em se perder.\n\nÉ querer estar preso por vontade;\nÉ servir a quem vence, o vencedor;\nÉ ter com quem nos mata, lealdade.\n\nMas como causar pode seu favor\nNos corações humanos amizade,\nSe tão contrário a si é o mesmo Amor?".to_string(),
-        },
-        ExemploPoema {
-            id: "florbela".to_string(),
-            titulo: "Eu... (Soneto Italiano)".to_string(),
-            autor: "Florbela Espanca".to_string(),
-            descricao: "Soneto Petrarquiano (14 versos decassílabos em 4+4+3+3)".to_string(),
-            texto: "Eu sou a que no mundo anda perdida,\nEu sou a que na vida não tem norte,\nSou a irmã do Sonho, e desta sorte\nSou a crucificada... a dolorida...\n\nSombra de névoa ténue e esvaecida,\nE que o destino amargo, triste e forte,\nImpele brutalmente para a morte!\nAlma de luto sempre incompreendida!...\n\nSou aquela que passa e ninguém vê...\nSou a que chamam triste sem o ser...\nSou a que chora sem saber porquê...\n\nSou talvez a visão que Alguém sonhou,\nAlguém que veio ao mundo p'ra me ver,\nE que nunca na vida me encontrou!".to_string(),
-        },
-        ExemploPoema {
-            id: "espinela".to_string(),
-            titulo: "Ninguém viva descurado (Décima Espinela)".to_string(),
-            autor: "Vicente Espinel / Tradição Clássica".to_string(),
-            descricao: "Décima Espinela (10 versos em Redondilha Maior com rimas estritas ABBAACCDDC)".to_string(),
-            texto: "Ninguém viva descurado,\nQue a fortuna é mui mudável;\nNão há glória tão louvável\nQue não pare em triste estado.\nO bem é pouco durado,\nO mal dura e cresce tanto,\nQue torna o prazer em pranto;\nE quem vive mais contente\nAcha no fim mui patente\nCausa de perpétuo espanto.".to_string(),
-        },
-        ExemploPoema {
-            id: "goncalves_dias".to_string(),
-            titulo: "Canção do Exílio".to_string(),
-            autor: "Gonçalves Dias".to_string(),
-            descricao: "Redondilha Maior / Heptassílabo (7 sílabas métricas, rimas ABCB em 5 estrofes)".to_string(),
-            texto: "Minha terra tem palmeiras,\nOnde canta o Sabiá;\nAs aves que aqui gorjeiam,\nNão gorjeiam como lá.\n\nNosso céu tem mais estrelas,\nNossas várzeas têm mais flores,\nNossos bosques têm mais vida,\nNossa vida mais amores.\n\nEm cismar, à noite, sozinho,\nMais prazer encontro eu lá;\nMinha terra tem palmeiras,\nOnde canta o Sabiá.\n\nMinha terra tem primores,\nQue tais não encontro eu cá;\nEm cismar – sozinho, à noite –\nMais prazer encontro eu lá;\nMinha terra tem palmeiras,\nOnde canta o Sabiá.\n\nNão permita Deus que eu morra,\nSem que eu volte para lá;\nSem que desfrute os primores\nQue não encontro por cá;\nSem qu’inda aviste as palmeiras,\nOnde canta o Sabiá.".to_string(),
-        },
-        ExemploPoema {
-            id: "cruz_e_sousa".to_string(),
-            titulo: "Sinfonias do Ocaso".to_string(),
-            autor: "Cruz e Sousa".to_string(),
-            descricao: "Soneto Simbolista em decassílabos de Broquéis (rimas ABBA ABBA CCD EED)".to_string(),
-            texto: "Musselinosas como brumas diurnas\nDescem do ocaso as sombras harmoniosas,\nSombras veladas e musselinosas\nPara as profundas solidões noturnas.\n\nSacrários virgens, sacrossantas urnas,\nOs céus resplendem de sidéreas rosas,\nDa Lua e das Estrelas majestosas\nIluminando a escuridão das furnas.\n\nAh! por estes sinfônicos ocasos\nA terra exala aromas de áureos vasos,\nIncensos de turíbulos divinos.\n\nOs plenilúnios mórbidos vaporam...\nE como que no Azul plangem e choram\nCítaras, harpas, bandolins, violinos...".to_string(),
-        },
-        ExemploPoema {
-            id: "pessoa".to_string(),
-            titulo: "Autopsicografia".to_string(),
-            autor: "Fernando Pessoa".to_string(),
-            descricao: "Redondilha Maior com alternância rítmica lírica em 3 estrofes (ABAB)".to_string(),
-            texto: "O poeta é um fingidor.\nFinge tão completamente\nQue chega a fingir que é dor\nA dor que deveras sente.\n\nE os que leem o que escreve,\nNa dor lida sentem bem,\nNão as duas que ele teve,\nMas só a que eles não têm.\n\nE assim nas calhas de roda\nGira, a entreter a razão,\nEsse comboio de corda\nQue se chama coração.".to_string(),
-        },
-        ExemploPoema {
-            id: "bilac".to_string(),
-            titulo: "Ouvir Estrelas".to_string(),
-            autor: "Olavo Bilac".to_string(),
-            descricao: "Soneto Decassílabo Parnasiano da Via Láctea XIII (rimas ABBA ABBA CDC EDE)".to_string(),
-            texto: "\"Ora (direis) ouvir estrelas! Certo\nPerdeste o senso!\" E eu vos direi, no entanto,\nQue, para ouvi-las, muita vez desperto\nE abro as janelas, pálido de espanto...\n\nE conversamos toda a noite, enquanto\nA Via-Láctea, como um pálio aberto,\nCintila. E, ao vir do sol, saudoso e em pranto,\nInda as procuro pelo céu deserto.\n\nDireis agora: \"Tresloucado amigo!\nQue conversas com elas? Que sentido\nTem o que dizem, quando estão contigo?\"\n\nE eu vos direi: \"Amai para entendê-las!\nPois só quem ama pode ter ouvido\nCapaz de ouvir e de entender estrelas.\"".to_string(),
-        },
-        ExemploPoema {
-            id: "leandro_sextilha".to_string(),
-            titulo: "O cavalo que defecava dinheiro (Sextilha de Cordel)".to_string(),
-            autor: "Leandro Gomes de Barros".to_string(),
-            descricao: "Sextilha de Cordel em Redondilha Maior (7 sílabas métricas)".to_string(),
-            texto: "Na cidade de Macaé\nAntigamente existia\nUm duque velho invejoso\nQue nada o satisfazia\nDesejava possuir\nTodo objeto que via.".to_string(),
-        },
-        ExemploPoema {
-            id: "leandro_decima".to_string(),
-            titulo: "A Batalha de Oliveiros com Ferrabrás (Décima)".to_string(),
-            autor: "Leandro Gomes de Barros".to_string(),
-            descricao: "Décima Espinela de cordel (10 versos em Redondilha Maior, rimas ABBAACCDDC)".to_string(),
-            texto: "Eram doze cavalheiros,\nHomens muito valorosos,\nDestemidos e animosos\nEntre todos os guerreiros,\nComo bem fosse Oliveiros,\nUm dos Pares de fiança,\nQue sua perseverança\nVenceu todos os infiéis —\nEram uns leões cruéis\nOs doze Pares de França.".to_string(),
-        },
-        ExemploPoema {
-            id: "galope_beira_mar".to_string(),
-            titulo: "Galope à Beira-Mar".to_string(),
-            autor: "Cantoria Popular / Tradição Nordestina".to_string(),
-            descricao: "Galope à Beira-Mar em Décima com ritmo galopante (10 versos hendecassílabos/decassílabos, rimas ABBAACCDDC e refrão fixo)".to_string(),
-            texto: "Canto as glórias do mar e da terra,\nCanto as forças do céu e do vento,\nNeste verso de puro talento\nQue a rudeza da serra desterra.\nMinha lira na praia se aferra\nAo clamor do bravio luar,\nFaço as pedras do abismo escutar\nO repique da viola que chora,\nNa grandeza do mundo e da aurora,\nNos galopes da beira do mar.".to_string(),
-        },
-    ];
-
-    serde_json::to_string(&exemplos).unwrap_or_else(|_| "[]".to_string())
 }
 
 /// Returns the lirica (interface) version.
