@@ -1,3 +1,16 @@
+/*
+ * Acessibilidade (ticket #56) — decisões e medições:
+ * - Contraste: texto pequeno precisa de 4,5:1 (WCAG AA) sobre TODAS as
+ *   superfícies sólidas do tema (--bg-primary/secondary/tertiary/
+ *   elevated). O antigo --text-muted #6b7280 media 3,81:1 na primária e
+ *   2,62:1 na elevated; o novo #939baa mede 6,58 / 5,97 / 5,27 / 4,53.
+ * - Foco visível: nenhum controle pode ficar sem substituto ao remover
+ *   o outline; badges compactos e inputs de metadados têm regra
+ *   :focus-visible própria, além dos :focus já existentes.
+ * - Movimento: @media (prefers-reduced-motion: reduce) no fim deste
+ *   arquivo zera transições/animações e a rolagem suave do JS respeita
+ *   a mesma preferência.
+ */
 :root {
   --bg-primary: #12141a;
   --bg-secondary: #1a1e27;
