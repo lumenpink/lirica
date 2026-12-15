@@ -1502,6 +1502,21 @@ body {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+/*
+ * Selo de gênero do cartão de exemplo (ticket #79) — defeito e decisão:
+ * - Medido no DOM (grade com os 67 poemas do gabarito, Chromium headless
+ *   via CDP, mesmo método do check visual do #77): o selo "Tradição
+ *   Clássica / Peninsular", o mais longo (~171px), era o único transbordo
+ *   dos 67 cartões: +1,56px além da borda direita do cartão a 1280px e
+ *   +10,1px a 380px. Causa: `white-space: nowrap` no selo e itens flex do
+ *   cabeçalho sem `min-width: 0` — nenhum dos dois podia encolher.
+ * - Decisão: o selo pode quebrar em duas linhas (gênero integral legível,
+ *   alinhado ao centro) e título e selo ganham `min-width: 0` para o flex
+ *   distribuir o espaço. Recusado: elipse com `title` (esconderia parte
+ *   do gênero) e `flex-wrap` no cabeçalho (selo em linha própria mudaria
+ *   o desenho do cartão). Critério: 0 transbordos nos 67 cartões a
+ *   1280px e a 380px, com a grade intacta.
+ */
 .exemplos-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
