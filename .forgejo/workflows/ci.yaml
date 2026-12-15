@@ -28,7 +28,7 @@ jobs:
           node-version: '20'
 
       - name: Run JavaScript Tests
-        run: node --test tests/drafts.test.mjs tests/verse_sync.test.mjs tests/xss_escape.test.mjs tests/schema_contrato.test.mjs tests/acessibilidade.test.mjs
+        run: node --test tests/drafts.test.mjs tests/verse_sync.test.mjs tests/xss_escape.test.mjs tests/schema_contrato.test.mjs tests/acessibilidade.test.mjs tests/exemplos_corpus.test.mjs
 
       - name: Run Tests
         run: cargo test --all-targets

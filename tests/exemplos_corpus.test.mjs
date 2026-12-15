@@ -56,7 +56,7 @@ test('entradas malformadas do corpus são ignoradas, nunca quebram a galeria', (
 });
 
 test('app.js carrega a galeria do gabarito, não da lista hardcoded do WASM', () => {
-  assert.match(app, /from '\.\/exemplos-corpus\.js'/);
+  assert.match(app, /from '\.\/exemplos-corpus\.js(\?[^']*)?'/);
   assert.match(app, /fetch\('gabarito\.json'\)/);
   assert.match(app, /mapearCorpusParaExemplos\(/);
   assert.doesNotMatch(app, /carregar_exemplos\(\)/);

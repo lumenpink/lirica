@@ -2,7 +2,6 @@ import init, {
   analisar_contrato,
   renderizar_saida,
   glifo_metro,
-  carregar_exemplos,
   versao,
   versao_motor,
   versao_schema,
@@ -21,6 +20,7 @@ import {
 } from './rima-audit.js?v=0.1.8';
 import { LojaRascunhos, diffVersos } from './drafts.js?v=0.1.8';
 import { EXEMPLO_PADRAO } from './exemplo-padrao.js?v=0.1.8';
+import { mapearCorpusParaExemplos } from './exemplos-corpus.js?v=0.1.8';
 
 // Persistência, rascunhos e versionamento (Ticket #52).
 // Toda a lógica mora em drafts.js (pura e testada); aqui é apresentação.
@@ -1681,7 +1681,9 @@ async function main() {
   // corpus do gabarito já é o conjunto auditado para vitrine pública
   // (autores com direito vigente ficaram fora dele no joaju-lirica).
   try {
-    exemplos = JSON.parse(carregar_exemplos());
+    const resposta = await fetch('gabarito.json');
+    if (!resposta.ok) throw new Error(`gabarito.json respondeu ${resposta.status}`);
+    exemplos = mapearCorpusParaExemplos(await resposta.json());
     renderExemplosGrid('');
   } catch (e) {
     console.error('Erro ao carregar exemplos:', e);
