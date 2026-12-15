@@ -1,0 +1,72 @@
+[
+  {
+    "autor": "Luís de Camões",
+    "descricao": "Soneto Petrarquiano (14 versos decassílabos em 4+4+3+3, rimas ABBA ABBA CDC DCD)",
+    "id": "camoes",
+    "texto": "Amor é fogo que arde sem se ver,\nÉ ferida que dói e não se sente;\nÉ um contentamento descontente,\nÉ dor que desatina sem doer.\n\nÉ um não querer mais que bem querer;\nÉ um andar solitário entre a gente;\nÉ nunca contentar-se de contente;\nÉ um cuidar que ganha em se perder.\n\nÉ querer estar preso por vontade;\nÉ servir a quem vence, o vencedor;\nÉ ter com quem nos mata, lealdade.\n\nMas como causar pode seu favor\nNos corações humanos amizade,\nSe tão contrário a si é o mesmo Amor?",
+    "titulo": "Amor é fogo que arde sem se ver (Soneto Italiano)"
+  },
+  {
+    "autor": "Florbela Espanca",
+    "descricao": "Soneto Petrarquiano (14 versos decassílabos em 4+4+3+3)",
+    "id": "florbela",
+    "texto": "Eu sou a que no mundo anda perdida,\nEu sou a que na vida não tem norte,\nSou a irmã do Sonho, e desta sorte\nSou a crucificada... a dolorida...\n\nSombra de névoa ténue e esvaecida,\nE que o destino amargo, triste e forte,\nImpele brutalmente para a morte!\nAlma de luto sempre incompreendida!...\n\nSou aquela que passa e ninguém vê...\nSou a que chamam triste sem o ser...\nSou a que chora sem saber porquê...\n\nSou talvez a visão que Alguém sonhou,\nAlguém que veio ao mundo p'ra me ver,\nE que nunca na vida me encontrou!",
+    "titulo": "Eu... (Soneto Italiano)"
+  },
+  {
+    "autor": "Vicente Espinel / Tradição Clássica",
+    "descricao": "Décima Espinela (10 versos em Redondilha Maior com rimas estritas ABBAACCDDC)",
+    "id": "espinela",
+    "texto": "Ninguém viva descurado,\nQue a fortuna é mui mudável;\nNão há glória tão louvável\nQue não pare em triste estado.\nO bem é pouco durado,\nO mal dura e cresce tanto,\nQue torna o prazer em pranto;\nE quem vive mais contente\nAcha no fim mui patente\nCausa de perpétuo espanto.",
+    "titulo": "Ninguém viva descurado (Décima Espinela)"
+  },
+  {
+    "autor": "Gonçalves Dias",
+    "descricao": "Redondilha Maior / Heptassílabo (7 sílabas métricas, rimas ABCB em 5 estrofes)",
+    "id": "goncalves_dias",
+    "texto": "Minha terra tem palmeiras,\nOnde canta o Sabiá;\nAs aves que aqui gorjeiam,\nNão gorjeiam como lá.\n\nNosso céu tem mais estrelas,\nNossas várzeas têm mais flores,\nNossos bosques têm mais vida,\nNossa vida mais amores.\n\nEm cismar, à noite, sozinho,\nMais prazer encontro eu lá;\nMinha terra tem palmeiras,\nOnde canta o Sabiá.\n\nMinha terra tem primores,\nQue tais não encontro eu cá;\nEm cismar – sozinho, à noite –\nMais prazer encontro eu lá;\nMinha terra tem palmeiras,\nOnde canta o Sabiá.\n\nNão permita Deus que eu morra,\nSem que eu volte para lá;\nSem que desfrute os primores\nQue não encontro por cá;\nSem qu’inda aviste as palmeiras,\nOnde canta o Sabiá.",
+    "titulo": "Canção do Exílio"
+  },
+  {
+    "autor": "Cruz e Sousa",
+    "descricao": "Soneto Simbolista em decassílabos de Broquéis (rimas ABBA ABBA CCD EED)",
+    "id": "cruz_e_sousa",
+    "texto": "Musselinosas como brumas diurnas\nDescem do ocaso as sombras harmoniosas,\nSombras veladas e musselinosas\nPara as profundas solidões noturnas.\n\nSacrários virgens, sacrossantas urnas,\nOs céus resplendem de sidéreas rosas,\nDa Lua e das Estrelas majestosas\nIluminando a escuridão das furnas.\n\nAh! por estes sinfônicos ocasos\nA terra exala aromas de áureos vasos,\nIncensos de turíbulos divinos.\n\nOs plenilúnios mórbidos vaporam...\nE como que no Azul plangem e choram\nCítaras, harpas, bandolins, violinos...",
+    "titulo": "Sinfonias do Ocaso"
+  },
+  {
+    "autor": "Fernando Pessoa",
+    "descricao": "Redondilha Maior com alternância rítmica lírica em 3 estrofes (ABAB)",
+    "id": "pessoa",
+    "texto": "O poeta é um fingidor.\nFinge tão completamente\nQue chega a fingir que é dor\nA dor que deveras sente.\n\nE os que leem o que escreve,\nNa dor lida sentem bem,\nNão as duas que ele teve,\nMas só a que eles não têm.\n\nE assim nas calhas de roda\nGira, a entreter a razão,\nEsse comboio de corda\nQue se chama coração.",
+    "titulo": "Autopsicografia"
+  },
+  {
+    "autor": "Olavo Bilac",
+    "descricao": "Soneto Decassílabo Parnasiano da Via Láctea XIII (rimas ABBA ABBA CDC EDE)",
+    "id": "bilac",
+    "texto": "\"Ora (direis) ouvir estrelas! Certo\nPerdeste o senso!\" E eu vos direi, no entanto,\nQue, para ouvi-las, muita vez desperto\nE abro as janelas, pálido de espanto...\n\nE conversamos toda a noite, enquanto\nA Via-Láctea, como um pálio aberto,\nCintila. E, ao vir do sol, saudoso e em pranto,\nInda as procuro pelo céu deserto.\n\nDireis agora: \"Tresloucado amigo!\nQue conversas com elas? Que sentido\nTem o que dizem, quando estão contigo?\"\n\nE eu vos direi: \"Amai para entendê-las!\nPois só quem ama pode ter ouvido\nCapaz de ouvir e de entender estrelas.\"",
+    "titulo": "Ouvir Estrelas"
+  },
+  {
+    "autor": "Leandro Gomes de Barros",
+    "descricao": "Sextilha de Cordel em Redondilha Maior (7 sílabas métricas)",
+    "id": "leandro_sextilha",
+    "texto": "Na cidade de Macaé\nAntigamente existia\nUm duque velho invejoso\nQue nada o satisfazia\nDesejava possuir\nTodo objeto que via.",
+    "titulo": "O cavalo que defecava dinheiro (Sextilha de Cordel)"
+  },
+  {
+    "autor": "Leandro Gomes de Barros",
+    "descricao": "Décima Espinela de cordel (10 versos em Redondilha Maior, rimas ABBAACCDDC)",
+    "id": "leandro_decima",
+    "texto": "Eram doze cavalheiros,\nHomens muito valorosos,\nDestemidos e animosos\nEntre todos os guerreiros,\nComo bem fosse Oliveiros,\nUm dos Pares de fiança,\nQue sua perseverança\nVenceu todos os infiéis —\nEram uns leões cruéis\nOs doze Pares de França.",
+    "titulo": "A Batalha de Oliveiros com Ferrabrás (Décima)"
+  },
+  {
+    "autor": "Cantoria Popular / Tradição Nordestina",
+    "descricao": "Galope à Beira-Mar em Décima com ritmo galopante (10 versos hendecassílabos/decassílabos, rimas ABBAACCDDC e refrão fixo)",
+    "id": "galope_beira_mar",
+    "texto": "Canto as glórias do mar e da terra,\nCanto as forças do céu e do vento,\nNeste verso de puro talento\nQue a rudeza da serra desterra.\nMinha lira na praia se aferra\nAo clamor do bravio luar,\nFaço as pedras do abismo escutar\nO repique da viola que chora,\nNa grandeza do mundo e da aurora,\nNos galopes da beira do mar.",
+    "titulo": "Galope à Beira-Mar"
+  }
+]

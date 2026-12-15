@@ -1,6 +1,6 @@
 [package]
 name = "lirica"
-version = "1.1.0-dev.65+20261215.9224fde"
+version = "1.1.0-dev.70+20261215.e70ae9b"
 edition = "2021"
 description = "Laboratório métrico e escansão poética em WebAssembly"
 license = "Apache-2.0"
@@ -15,8 +15,13 @@ path = "src/lib.rs"
 [dependencies]
 joaju-lirica = { version = "1.0.1-dev.22", registry = "gambi" }
 wasm-bindgen = "0.2"
-serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+# serde (derive) só é usada pela suíte de testes (fixture de exemplos
+# clássicos e espelhos do contrato); a biblioteca não depende mais dela
+# desde a remoção do export carregar_exemplos (ticket #77).
+[dev-dependencies]
+serde = { version = "1.0", features = ["derive"] }
 
 [profile.release]
 opt-level = "z"

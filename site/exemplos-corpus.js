@@ -13,6 +13,10 @@
  *   um poema quebrado no arquivo não pode derrubar a galeria inteira.
  * - O corpus do gabarito já é o conjunto auditado para vitrine
  *   pública; nenhum poema fora dele entra na galeria.
+ * - O antigo export WASM `carregar_exemplos` (catálogo embutido de 10
+ *   poemas em src/lib.rs) foi aposentado no ticket #77: sem chamadores
+ *   desde esta galeria, ele sobrevivia só como fixture viva dos testes
+ *   Rust, que agora leem tests/fixtures/exemplos_classicos.json.
  */
 export function mapearCorpusParaExemplos(gabarito) {
   if (!Array.isArray(gabarito)) return [];
