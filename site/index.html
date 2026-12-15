@@ -172,6 +172,10 @@
 
   <main class="app-main">
     <!-- Painel de Diagnóstico Poético Superior (Peça Poética & Rimas) -->
+    <!-- Resumo da escansão só para leitor de tela (ticket #56):
+         atualizado a cada análise com forma e contagem de versos. -->
+    <div id="resumo-escansao" class="sr-only" role="status" aria-live="polite"></div>
+
     <section class="poetic-analysis-dashboard" aria-label="Painel de Diagnóstico Poético">
       <!-- Card 1: Forma Poética & Aderência -->
       <div class="analysis-card card-form" id="card-forma-poetica">
@@ -251,12 +255,15 @@
         <span>Digite ou cole o poema completo abaixo:</span>
         <button id="btn-apply-raw" class="btn-primary-sm">Aplicar aos Versos</button>
       </div>
+      <label class="sr-only" for="raw-textarea">Poema completo para aplicar aos versos</label>
       <textarea id="raw-textarea" class="raw-textarea" spellcheck="false" placeholder="Cole aqui seu poema..."></textarea>
     </div>
 
     <!-- Metadados Poéticos (Título e Autor) -->
     <div class="poem-meta-bar">
+      <label class="sr-only" for="input-titulo">Título da composição</label>
       <input type="text" id="input-titulo" class="meta-input title-input" placeholder="Título da composição..." spellcheck="false" />
+      <label class="sr-only" for="input-autor">Autor ou autora</label>
       <input type="text" id="input-autor" class="meta-input author-input" placeholder="Autor / Autora..." spellcheck="false" />
     </div>
 

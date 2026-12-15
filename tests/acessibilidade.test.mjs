@@ -64,8 +64,8 @@ test('foco visível: badges compactos e meta-inputs têm regra :focus-visible', 
 });
 
 test('modais passam pela armadilha de foco com devolução (mostrarModal/ocultarModal)', () => {
-  assert.match(app, /function mostrarModal\(modal\)/);
-  assert.match(app, /function ocultarModal\(modal\)/);
+  assert.match(app, /function mostrarModal\(/);
+  assert.match(app, /function ocultarModal\(/);
   // Nenhuma abertura/fechamento direto de modal fora das auxiliares:
   // as atribuições `X.hidden = false/true` restantes são de elementos
   // que não são modais (aviso, toast, painéis).

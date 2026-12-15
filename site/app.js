@@ -471,16 +471,80 @@ const ROTULOS_ORIGEM_VERSAO = {
   restauracao: 'Restauração',
 };
 
+// Preferência de movimento reduzido (ticket #56): a rolagem suave do
+// JS respeita o mesmo sinal que o CSS usa em prefers-reduced-motion.
+const MOVIMENTO_REDUZIDO = window.matchMedia('(prefers-reduced-motion: reduce)');
+function comportamentoRolagem() {
+  return MOVIMENTO_REDUZIDO.matches ? 'auto' : 'smooth';
+}
+
+// ==========================================================================
+// Acessibilidade dos modais (ticket #56): armadilha de foco e devolução
+// ==========================================================================
+// Toda abertura/fechamento de modal passa por mostrarModal/
+// ocultarModal: o Tab circula dentro do modal aberto e, ao fechar, o
+// foco volta para o elemento que o abriu. Sem isso, o teclado perdia
+// o usuário atrás do overlay ou de volta ao topo da página.
+const _modaisAbertos = new Map();
+const SELETOR_FOCAVEIS_MODAL =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focaveisDoModal(modal) {
+  return [...modal.querySelectorAll(SELETOR_FOCAVEIS_MODAL)].filter(
+    (el) => el.offsetParent !== null || el === document.activeElement,
+  );
+}
+
+function mostrarModal(elemento) {
+  if (!elemento || !elemento.hidden) return;
+  const anterior = document.activeElement;
+  elemento.hidden = false;
+  const handler = (e) => {
+    if (e.key !== 'Tab') return;
+    const focaveis = focaveisDoModal(elemento);
+    if (focaveis.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+    if (e.shiftKey && document.activeElement === primeiro) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && document.activeElement === ultimo) {
+      e.preventDefault();
+      primeiro.focus();
+    }
+  };
+  elemento.addEventListener('keydown', handler);
+  _modaisAbertos.set(elemento, { anterior, handler });
+  if (!elemento.contains(document.activeElement)) {
+    const focaveis = focaveisDoModal(elemento);
+    if (focaveis.length > 0) focaveis[0].focus();
+  }
+}
+
+function ocultarModal(elemento) {
+  if (!elemento) return;
+  elemento.hidden = true;
+  const registro = _modaisAbertos.get(elemento);
+  if (registro) {
+    elemento.removeEventListener('keydown', registro.handler);
+    _modaisAbertos.delete(elemento);
+    if (registro.anterior && document.contains(registro.anterior)) {
+      registro.anterior.focus();
+    }
+  }
+}
+
 function abrirHistorico(rascunhoId) {
   historicoRascunhoId = rascunhoId || loja.ativoId;
   renderizarHistorico();
-  const modal = document.getElementById('modal-historico');
-  if (modal) modal.hidden = false;
+  mostrarModal(document.getElementById('modal-historico'));
 }
 
 function fecharHistorico() {
-  const modal = document.getElementById('modal-historico');
-  if (modal) modal.hidden = true;
+  ocultarModal(document.getElementById('modal-historico'));
 }
 
 function renderizarHistorico() {
@@ -642,6 +706,14 @@ const lblVersao = document.getElementById('lbl-versao');
 
 // Top Dashboard Elements
 const formIcon = document.getElementById('form-icon');
+// Resumo da escansão para leitor de tela (ticket #56): a região
+// aria-live #resumo-escansao anuncia forma e contagem a cada análise,
+// sem despejar a tabela inteira de versos.
+const resumoEscansaoEl = document.getElementById('resumo-escansao');
+function anunciarResumoEscansao(texto) {
+  if (resumoEscansaoEl) resumoEscansaoEl.textContent = texto;
+}
+
 const formName = document.getElementById('form-name');
 const formScoreBadge = document.getElementById('form-score-badge');
 const formDesc = document.getElementById('form-desc');
@@ -671,7 +743,7 @@ const codeContent = document.getElementById('code-content');
 // Modal de Exemplos
 function abrirModal() {
   if (!modalExemplos) return;
-  modalExemplos.hidden = false;
+  mostrarModal(modalExemplos);
   if (inputBuscaExemplos) {
     inputBuscaExemplos.value = '';
     renderExemplosGrid('');
@@ -680,8 +752,7 @@ function abrirModal() {
 }
 
 function fecharModal() {
-  if (!modalExemplos) return;
-  modalExemplos.hidden = true;
+  ocultarModal(modalExemplos);
 }
 
 let templateGeralLegendaHTML = null;
@@ -698,15 +769,14 @@ function abrirModalLegenda() {
   } else if (body && templateGeralLegendaHTML === null) {
     templateGeralLegendaHTML = body.innerHTML;
   }
-  modalLegenda.hidden = false;
+  mostrarModal(modalLegenda);
   if (btnFecharModalLegenda) {
     btnFecharModalLegenda.focus();
   }
 }
 
 function fecharModalLegenda() {
-  if (!modalLegenda) return;
-  modalLegenda.hidden = true;
+  ocultarModal(modalLegenda);
 }
 
 // ==========================================================================
@@ -715,15 +785,14 @@ function fecharModalLegenda() {
 
 function abrirModalExportar() {
   if (!modalExportar) return;
-  modalExportar.hidden = false;
+  mostrarModal(modalExportar);
   popularEscoposEstrofes();
   atualizarCardPreview();
   if (btnFecharModalExportar) btnFecharModalExportar.focus();
 }
 
 function fecharModalExportar() {
-  if (!modalExportar) return;
-  modalExportar.hidden = true;
+  ocultarModal(modalExportar);
 }
 
 function popularEscoposEstrofes() {
@@ -915,14 +984,13 @@ function baixarDocumentoTypst() {
 
 function abrirModalRascunhos() {
   if (!modalRascunhos) return;
-  modalRascunhos.hidden = false;
+  mostrarModal(modalRascunhos);
   renderizarListaRascunhos();
   if (btnFecharModalRascunhos) btnFecharModalRascunhos.focus();
 }
 
 function fecharModalRascunhos() {
-  if (!modalRascunhos) return;
-  modalRascunhos.hidden = true;
+  ocultarModal(modalRascunhos);
 }
 
 function renderizarListaRascunhos() {
@@ -1178,11 +1246,11 @@ function abrirModalMetroContextual(vData, verseIndex) {
     btnAtalho.addEventListener('click', () => {
       fecharModalLegenda();
       const guide = document.querySelector('.notation-guide');
-      if (guide) guide.scrollIntoView({ behavior: 'smooth' });
+      if (guide) guide.scrollIntoView({ behavior: comportamentoRolagem() });
     });
   }
 
-  modalLegenda.hidden = false;
+  mostrarModal(modalLegenda);
   if (btnFecharModalLegenda) btnFecharModalLegenda.focus();
 }
 
@@ -1232,22 +1300,17 @@ function abrirModalRimaContextual(par, qualLabel, verseIndex) {
     btnAtalho.addEventListener('click', () => {
       fecharModalLegenda();
       const guide = document.querySelector('.notation-guide');
-      if (guide) guide.scrollIntoView({ behavior: 'smooth' });
+      if (guide) guide.scrollIntoView({ behavior: comportamentoRolagem() });
     });
   }
 
-  modalLegenda.hidden = false;
+  mostrarModal(modalLegenda);
   if (btnFecharModalLegenda) btnFecharModalLegenda.focus();
 }
 
 function vincularBadgeMetro(meterBadge, vData, lineNum) {
+  // Badge é <button> nativo (#56): Enter/Espaço disparam o click.
   meterBadge.addEventListener('click', () => abrirModalMetroContextual(vData, lineNum - 1));
-  meterBadge.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      abrirModalMetroContextual(vData, lineNum - 1);
-    }
-  });
 }
 
 function vincularBadgeRima(rhymeBadge, vData, lineNum, webData) {
@@ -1268,13 +1331,8 @@ function vincularBadgeRima(rhymeBadge, vData, lineNum, webData) {
     }
   };
 
+  // Badge é <button> nativo (#56): Enter/Espaço disparam o click.
   rhymeBadge.addEventListener('click', handler);
-  rhymeBadge.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handler();
-    }
-  });
 }
 
 function configurarEventosModais() {
@@ -1415,6 +1473,17 @@ function configurarEventosModais() {
   document.querySelectorAll('.guide-icons-row .icon-tag, .guide-legend .guide-item').forEach(el => {
     el.style.cursor = 'pointer';
     el.addEventListener('click', abrirModalLegenda);
+    // Legenda operável por teclado (ticket #56): os itens clicáveis
+    // do guia também respondem a Enter/Espaço com foco visível.
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Abrir guia completo de notação');
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        abrirModalLegenda();
+      }
+    });
   });
 }
 
@@ -1836,8 +1905,10 @@ function updateStats(webData) {
     formPatternTag.textContent = 'Corrija o texto e a análise volta';
     formAlerts.style.display = 'none';
     formIcon.textContent = '❦';
+    anunciarResumoEscansao(`Erro de análise: ${erroAnaliseAtual.mensagem || erroAnaliseAtual.codigo}`);
   } else if (webData && webData.forma) {
     const forma = webData.forma;
+    anunciarResumoEscansao(`Escansão atualizada: ${forma.nome}, ${count} versos.`);
     formName.textContent = forma.nome;
     formScoreBadge.textContent = `${forma.confianca_percentual}%`;
     formScoreBadge.className = 'score-badge ' + (forma.confianca_percentual >= 85 ? 'high' : forma.confianca_percentual >= 70 ? 'medium' : 'low');
@@ -1861,6 +1932,7 @@ function updateStats(webData) {
       formAlerts.style.display = 'none';
     }
   } else {
+    anunciarResumoEscansao(`Escansão atualizada: forma livre, ${count} versos.`);
     formName.textContent = 'Forma Livre';
     formScoreBadge.textContent = '100%';
     formScoreBadge.className = 'score-badge high';
@@ -2167,12 +2239,13 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
   colRight.innerHTML = '';
 
   if (vData) {
-    // Compact Rhyme badge (rima.letra/terminacao do contrato)
+    // Compact Rhyme badge (rima.letra/terminacao do contrato).
+    // <button> nativo (ticket #56): foco e ativação por teclado vêm
+    // do elemento, sem role/tabindex/keydown manuais.
     if (vData.rima && vData.rima.letra) {
-      const rhymeBadge = document.createElement('span');
+      const rhymeBadge = document.createElement('button');
+      rhymeBadge.type = 'button';
       rhymeBadge.className = 'badge-rima-compact rhyme-badge';
-      rhymeBadge.setAttribute('role', 'button');
-      rhymeBadge.setAttribute('tabindex', '0');
 
       let verseIsCliche = false;
       let clicheMotivo = '';
@@ -2209,11 +2282,11 @@ function renderVerseColRight(colRight, vData, lineNum, webData, isIgnored = fals
       colRight.appendChild(rhymeBadge);
     }
 
-    // Compact Meter badge: count + icon with tooltip
-    const meterBadge = document.createElement('span');
+    // Compact Meter badge: count + icon with tooltip (<button>
+    // nativo, ticket #56, como o badge de rima acima).
+    const meterBadge = document.createElement('button');
+    meterBadge.type = 'button';
     meterBadge.className = 'badge-metro-compact meter-badge';
-    meterBadge.setAttribute('role', 'button');
-    meterBadge.setAttribute('tabindex', '0');
     const metroRotulo = vData.metro ? vData.metro.rotulo : 'Forma Livre';
     const metroCodigo = vData.metro ? vData.metro.codigo : 'forma_livre';
     meterBadge.title = `${metroRotulo} (${vData.total_metricas} sílabas métricas)${vData.override_aplicado ? ' • tônicas manuais (override)' : ''} • Clique/toque para ver detalhes do metro`;
@@ -2443,6 +2516,7 @@ function renderAlignedRows(poemText, castilho, pontuacao, dierese, rima, metroAl
     input.type = 'text';
     input.className = 'verse-input';
     input.value = verseText;
+    input.setAttribute('aria-label', `Verso ${idx + 1}`);
     input.placeholder = `Verso ${idx + 1}...`;
     input.dataset.index = idx;
 
