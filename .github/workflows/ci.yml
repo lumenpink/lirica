@@ -1,0 +1,61 @@
+# Espelho de checks pro GitHub Actions.
+# Contrato: docs/dev/ci-e-espelho-github.md
+# Canonico (Gambi): .forgejo/workflows/ci.yaml — este arquivo espelha
+# SOMENTE os passos de verificacao do job de la, na mesma imagem
+# hermetica publicada no GHCR. O passo de publish do site (so na main,
+# com credencial interna da fabrica) nao roda aqui: publicacao continua
+# exclusiva de casa.
+name: CI (checks)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test:
+    name: Checks, Tests & Quality Gates
+    # Guarda: se a Forgejo ler este arquivo pelo fallback, o job e pulado.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/lumenpink/gost-ci-wasm:latest
+    env:
+      RUSTC_WRAPPER: ""
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Passo so do espelho (contrato, ticket #81): em job de conteiner o
+      # safe.directory que o checkout registra vale so pra HOME temporaria
+      # dele; sem registrar de novo, o git do conteiner recusa o workspace
+      # por dubious ownership.
+      - name: Registrar workspace como safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Verify Rust toolchain
+        run: |
+          rustc --version
+          rustup target list --installed
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run JavaScript Tests
+        run: node --test tests/drafts.test.mjs tests/verse_sync.test.mjs
+
+      - name: Run Tests
+        run: cargo test --all-targets
+
+      - name: Quality Gate (fmt & clippy)
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Build WebAssembly Bundle
+        run: |
+          wasm-pack build --target web --out-dir site/pkg --release
+          rm -f site/pkg/.gitignore
